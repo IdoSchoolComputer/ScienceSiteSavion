@@ -243,3 +243,13 @@ Stage d (not started)
 Stage e
 - `.github/workflows/test.yml` and `deploy.yml`, GitHub Secrets, push (ask first).
 - SSL, HSTS decision and renewal note, cache headers and daily-hit estimate, live checklist.
+
+## Live deployment (2026-11-29, by hand through the File Manager)
+
+- Site: https://sciencesavion.infy.click, free plan.
+- The MySQL database was created in the control panel (connection details stay in the live config only).
+- The contents of `public/` at commit 9e62c3e were uploaded to `htdocs/` with "Upload & Extract". `htdocs/config/config.php` was created with placeholders; the owner fills in the database password and setup key.
+- Seen live: HTTPS, rewrite rules, Hebrew error page, CSS and fonts, long cache headers, `app/` and `config/` blocked. Not yet verified: database connection, migrations, setup, login, decks (all need the owner's config), PHP version, InnoDB.
+- Blocked and unknown pages: a blocked path redirects to the host's own (English) error page.
+- The host's placeholder `htdocs/index2.html` is still there (English; owner may delete it).
+- Nothing has been pushed to GitHub. FTP deploy workflow not set up.
