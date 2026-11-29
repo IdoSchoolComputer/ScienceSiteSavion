@@ -1,0 +1,25 @@
+# Local-only material: never commit
+/Precode*/
+/FinalGames/
+/reference/
+/claude-code-prompt.md
+
+# Secrets and real configuration
+config.php
+/public/config/
+.env
+.env.*
+
+# Teacher content, backups and dumps
+/public/uploads/
+/uploads/
+backups/
+*.sql
+*.zip
+
+# Local tooling
+/.local/
+/.claude/settings.local.json
+*.log
+.DS_Store
+Thumbs.db

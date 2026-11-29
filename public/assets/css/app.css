@@ -1,0 +1,30 @@
+@font-face { font-family: Rubik; src: url("/assets/fonts/rubik-hebrew-wght-normal.woff2") format("woff2"); font-weight: 300 900; font-display: swap; unicode-range: U+0590-05FF, U+200C-2010, U+20AA, U+25CC, U+FB1D-FB4F; }
+@font-face { font-family: Rubik; src: url("/assets/fonts/rubik-latin-wght-normal.woff2") format("woff2"); font-weight: 300 900; font-display: swap; unicode-range: U+0000-00FF, U+2013-2014, U+2018-201E, U+2022, U+2026; }
+
+/* Provisional palette: replace with colors taken from the official logo. */
+:root { --brand: #14532d; --brand-ink: #fff; --accent: #1d4ed8; --bg: #f6f7f4; --card: #fff; --ink: #1c1c1c; --line: #d5d8d0; --danger: #a4161a; }
+
+* { box-sizing: border-box; }
+body { margin: 0; font-family: Rubik, system-ui, sans-serif; line-height: 1.6; color: var(--ink); background: var(--bg); }
+a { color: var(--accent); }
+:focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+.skip { position: absolute; inset-inline-start: -999rem; }
+.skip:focus { inset-inline-start: 1rem; top: 1rem; background: var(--card); padding: .5rem 1rem; z-index: 1; }
+.top { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; padding: .75rem 1rem; background: var(--brand); }
+.top a { color: var(--brand-ink); }
+.brand { display: flex; align-items: center; gap: .75rem; font-weight: 700; font-size: 1.15rem; text-decoration: none; }
+main { max-width: 60rem; margin: 0 auto; padding: 1rem; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(14rem, 100%), 1fr)); gap: .75rem; padding: 0; list-style: none; }
+.tile { display: flex; align-items: center; min-height: 5rem; height: 100%; padding: 1rem; border: 2px solid var(--line); border-radius: .75rem; background: var(--card); font-size: 1.2rem; font-weight: 600; text-decoration: none; }
+.tile:hover { border-color: var(--accent); }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; padding: 1rem; margin-block: 1rem; }
+.row { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; justify-content: space-between; }
+.deck { width: 100%; aspect-ratio: 16 / 10; border: 0; background: #e5e7eb; }
+label { display: block; margin-block: .75rem .25rem; font-weight: 600; }
+input, select { width: 100%; font: inherit; padding: .65rem; border: 1px solid #767676; border-radius: .5rem; background: #fff; color: inherit; }
+button { font: inherit; font-weight: 600; margin-block-start: 1rem; padding: .65rem 1.25rem; border: 2px solid var(--brand); border-radius: .5rem; background: var(--brand); color: var(--brand-ink); cursor: pointer; }
+button.secondary { background: var(--card); color: var(--brand); }
+button.danger { background: var(--danger); border-color: var(--danger); }
+summary { cursor: pointer; padding: .5rem; }
+.error { color: var(--danger); font-weight: 600; background: #fdecec; padding: .75rem; border-radius: .5rem; }
+.note { background: #fff7e0; padding: .75rem; border-radius: .5rem; }
