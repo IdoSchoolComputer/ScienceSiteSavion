@@ -254,3 +254,4 @@ Stage e
 - The host's placeholder `htdocs/index2.html` is still there (English; owner may delete it).
 - Nothing has been pushed to GitHub. FTP deploy workflow not set up.
 - Fixed on the live host: `app/Config.php` had been left out by a case-insensitive ignore rule. A private log (`uploads/private/errors.log`) was added.
+- Verified live (2026-11-29): database connection, migrations, seed, home page, all five topic pages, a deck rendering, redirect to setup. Still to verify live: setup, login, adding content, PHP version, InnoDB, signed-out and school-network deck access, phone.
