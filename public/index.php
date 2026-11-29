@@ -6,6 +6,7 @@ use App\Auth\PhpSession;
 use App\Config;
 use App\Db\Database;
 use App\Db\Migrator;
+use App\ErrorLog;
 use App\Http\Request;
 use App\Http\Response;
 use App\Http\SecurityHeaders;
@@ -24,6 +25,7 @@ $unavailable = static function (string $title, string $text, int $status) use ($
     SecurityHeaders::apply(new Response($body, $status), $request, 0)->send();
 };
 
+$config = null;
 try {
     $config = Config::load();
     if ($config === null) {
@@ -38,7 +40,6 @@ try {
     $secure = $config->requireHttps() || $request->isHttps();
     (new App($config, $database, new PhpSession($database, $secure)))->handle($request)->send();
 } catch (Throwable $error) {
-    // The log never contains the exception arguments, which could include the password.
-    error_log(sprintf('%s: %s in %s:%d', $error::class, $error->getMessage(), $error->getFile(), $error->getLine()));
+    ErrorLog::record($error, $config);
     $unavailable('משהו השתבש', 'נסו שוב בעוד כמה דקות.', 500);
 }

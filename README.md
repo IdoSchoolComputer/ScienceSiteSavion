@@ -26,6 +26,11 @@ setup key from that file to choose a password.
 
 Never delete or overwrite `htdocs/config/` or `htdocs/uploads/`.
 
+## Error log
+
+If the site shows an error page, open `htdocs/uploads/private/errors.log` in the File Manager.
+It holds no passwords or other config values.
+
 ## Reset the teachers' password
 
 In phpMyAdmin open the `settings` table and delete the row `password_hash`. `/admin` then asks

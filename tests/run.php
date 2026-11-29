@@ -8,6 +8,7 @@ use App\Auth\ArraySession;
 use App\Config;
 use App\Db\Database;
 use App\Db\Migrator;
+use App\ErrorLog;
 use App\Http\Request;
 use App\Slides\SlidesLink;
 
@@ -120,6 +121,12 @@ $check('lock is at most five minutes', $longest > 0 && $longest <= 300);
 
 $httpsOnly = new App(new Config([]), $db, new ArraySession());
 $check('admin refuses plain HTTP in production', $httpsOnly->handle(new Request('GET', '/admin'))->status === 403);
+
+// --- Private error log
+$secretConfig = new Config(['db' => ['user' => 'dbuser', 'password' => 's3cret-pass']]);
+$logged = ErrorLog::describe(new PDOException("Access denied for user 'dbuser'@'10.1.1.1' s3cret-pass"), $secretConfig);
+$check('log hides config values', !str_contains($logged, 'dbuser') && !str_contains($logged, 's3cret') && str_contains($logged, 'Access denied'));
+$check('log withholds parse messages', !str_contains(ErrorLog::describe(new ParseError('unexpected s3cret'), null), 's3cret'));
 
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);
