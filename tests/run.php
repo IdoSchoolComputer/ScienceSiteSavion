@@ -122,6 +122,11 @@ $check('lock is at most five minutes', $longest > 0 && $longest <= 300);
 $httpsOnly = new App(new Config([]), $db, new ArraySession());
 $check('admin refuses plain HTTP in production', $httpsOnly->handle(new Request('GET', '/admin'))->status === 403);
 
+// --- Nothing the site needs may be left out of Git (and so out of a deploy)
+$root = escapeshellarg(dirname(__DIR__));
+$ignored = trim((string) shell_exec("git -C $root ls-files --others --ignored --exclude-standard -- public/app public/assets public/index.php public/.htaccess tests tools"));
+$check('no source file is ignored by Git', $ignored === '');
+
 // --- Private error log
 $secretConfig = new Config(['db' => ['user' => 'dbuser', 'password' => 's3cret-pass']]);
 $logged = ErrorLog::describe(new PDOException("Access denied for user 'dbuser'@'10.1.1.1' s3cret-pass"), $secretConfig);

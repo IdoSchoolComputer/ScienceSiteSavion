@@ -4,8 +4,9 @@
 /reference/
 /claude-code-prompt.md
 
-# Secrets and real configuration
-config.php
+# Secrets and real configuration (anchored: a bare name would also match app/Config.php)
+/config.php
+/config/config.php
 /public/config/
 .env
 .env.*
