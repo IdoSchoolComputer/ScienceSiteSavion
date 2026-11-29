@@ -1,3 +1,4 @@
+<?php if ($logo = logo_asset()): ?><img class="form-logo" src="<?= e(asset($logo)) ?>" alt="סמל חט״ב סביון" width="170" height="150"><?php endif ?>
 <h1>הגדרה ראשונה</h1>
 <p>בחרו את הסיסמה המשותפת למורים. נדרש מפתח ההתקנה מקובץ ההגדרות.</p>
 <?php if ($error): ?><p class="error" role="alert"><?= e($error) ?></p><?php endif ?>

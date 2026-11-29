@@ -1,4 +1,7 @@
-<h1>מדעים סביון</h1>
+<div class="hero">
+  <?php if ($logo = logo_asset()): ?><img src="<?= e(asset($logo)) ?>" alt="סמל חט״ב סביון" width="170" height="150"><?php endif ?>
+  <h1>מדעים סביון</h1>
+</div>
 <?php foreach ($grades as $grade): ?>
 <section>
   <h2><?= e($grade['name']) ?></h2>

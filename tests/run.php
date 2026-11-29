@@ -122,6 +122,10 @@ $check('lock is at most five minutes', $longest > 0 && $longest <= 300);
 $httpsOnly = new App(new Config([]), $db, new ArraySession());
 $check('admin refuses plain HTTP in production', $httpsOnly->handle(new Request('GET', '/admin'))->status === 403);
 
+// --- Quick links bar
+$check('quick links list topics for students', preg_match('#<nav class="quick".*href="/topic/' . $topicId . '"#s', $get('/')->body) === 1);
+$check('no quick links on admin pages', !str_contains($get('/admin/login')->body, 'class="quick"'));
+
 // --- Nothing the site needs may be left out of Git (and so out of a deploy)
 $root = escapeshellarg(dirname(__DIR__));
 $ignored = trim((string) shell_exec("git -C $root ls-files --others --ignored --exclude-standard -- public/app public/assets public/index.php public/.htaccess tests tools"));

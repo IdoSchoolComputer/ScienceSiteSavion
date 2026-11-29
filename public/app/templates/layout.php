@@ -5,22 +5,37 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title><?= e($title) ?> | מדעים סביון גני יהודה</title>
 <link rel="stylesheet" href="<?= e(asset('css/app.css')) ?>">
-<?php if ($logo = logo_asset()): ?>
-<link rel="icon" href="<?= e(asset($logo)) ?>">
-<?php else: ?>
-<link rel="icon" href="data:,">
-<?php endif ?>
+<?php $logo = logo_asset() ?>
+<link rel="icon" type="image/png" href="<?= e(asset('img/icon-64.png')) ?>">
+<link rel="apple-touch-icon" href="<?= e(asset('img/icon-180.png')) ?>">
 <?php if ($isAdmin): ?><meta name="robots" content="noindex"><?php endif ?>
 </head>
 <body>
 <a class="skip" href="#main">דילוג לתוכן</a>
 <header class="top">
   <a class="brand" href="/">
-    <?php if ($logo): ?><img src="<?= e(asset($logo)) ?>" alt="סמל בית הספר" height="48"><?php endif ?>
+    <?php if ($logo): ?><img src="<?= e(asset($logo)) ?>" alt="סמל חט״ב סביון" width="64" height="56"><?php endif ?>
     <span>מדעים סביון גני יהודה</span>
   </a>
   <a class="top-link" href="/admin">כניסת מורים</a>
 </header>
+<?php if (!empty($nav)): ?>
+<nav class="quick" aria-label="קישורים מהירים">
+  <a href="/"<?= !empty($isHome) ? ' aria-current="page"' : '' ?>>בית</a>
+  <?php foreach ($nav as $navGrade): ?>
+    <?php if ($navGrade['topics'] !== []): ?>
+      <details name="quick">
+        <summary><?= e($navGrade['name']) ?></summary>
+        <ul>
+          <?php foreach ($navGrade['topics'] as $navTopic): ?>
+            <li><a href="/topic/<?= (int) $navTopic['id'] ?>"<?= isset($topic) && (int) $topic['id'] === (int) $navTopic['id'] ? ' aria-current="page"' : '' ?>><?= e($navTopic['name']) ?></a></li>
+          <?php endforeach ?>
+        </ul>
+      </details>
+    <?php endif ?>
+  <?php endforeach ?>
+</nav>
+<?php endif ?>
 <main id="main"><?= $content ?></main>
 </body>
 </html>

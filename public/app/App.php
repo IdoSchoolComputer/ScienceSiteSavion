@@ -44,7 +44,7 @@ final class App
             return $this->notFound();
         }
         if ($request->path === '/') {
-            return $this->page('home', ['title' => 'מדעים סביון', 'grades' => $this->content->tree()]);
+            return $this->page('home', ['title' => 'מדעים סביון', 'grades' => $this->content->tree(), 'isHome' => true]);
         }
         if (preg_match('#^/topic/(\d{1,9})$#', $request->path, $match)) {
             $topic = $this->content->visibleTopic((int) $match[1]);
@@ -209,7 +209,10 @@ final class App
     /** @param array<string,mixed> $data */
     private function page(string $template, array $data, int $status = 200): Response
     {
-        return new Response(View::render($template, $data + ['isAdmin' => false]), $status);
+        $data += ['isAdmin' => false];
+        // The quick-links bar is for students; it follows the topics teachers add.
+        $data['nav'] = $data['isAdmin'] ? [] : $this->content->tree();
+        return new Response(View::render($template, $data), $status);
     }
 
     /** @param array<string,mixed> $data */
