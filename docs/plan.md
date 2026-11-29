@@ -253,3 +253,4 @@ Stage e
 - Blocked and unknown pages: a blocked path redirects to the host's own (English) error page.
 - The host's placeholder `htdocs/index2.html` is still there (English; owner may delete it).
 - Nothing has been pushed to GitHub. FTP deploy workflow not set up.
+- Fixed on the live host: `app/Config.php` had been left out by a case-insensitive ignore rule. A private log (`uploads/private/errors.log`) was added.
