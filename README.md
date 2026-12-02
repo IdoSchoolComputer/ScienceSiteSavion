@@ -32,6 +32,7 @@ Full detail: `docs/plan.md`, section "Status".
 | Student search, "נוספו לאחרונה", grade pages | Built and tested locally, not yet deployed |
 | Change password, Hebrew teacher guide in the admin | Built and tested locally, not yet deployed |
 | Backup and restore (browser-built ZIP, staged and previewed restore) | Built and tested locally, not yet deployed |
+| Visual redesign | Proposal with three mockups in `docs/design/plan.md`, waiting for the owner's choice |
 | Drag reorder, sample content, diagnostics page | Planned |
 | GitHub Actions test and FTPS deploy workflows | Written; deploy not yet run (needs the FTP secrets) |
 
