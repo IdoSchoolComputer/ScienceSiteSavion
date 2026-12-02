@@ -207,6 +207,15 @@ Paste box for game code; printable summaries; QR code per topic for the projecto
 
 At the owner's request, only a minimal working core was built first (2026-11-29). Continue from here.
 
+### Backup and restore, built on 2026-12-02 (198 PHP checks + 9 ZIP tests)
+
+- **"גיבוי"** in the admin nav (`/admin/backup`). Backup: the browser fetches `/admin/backup/content` (all grades, topics, items incl. drafts and bin, game sources, file metadata; never password, sessions or config) and each file from `/admin/backup/file?id=N`, builds an uncompressed ZIP with `assets/js/zip.js`, and downloads `savion-science-backup-YYYY-MM-DD.zip`. The download time is recorded (`settings.last_backup_at`).
+- Restore: the ZIP is read in the browser; `content.json` goes to `restore_rows` in pieces (migration 003), files to `uploads/restore/<job>/` (checked by content). Preview validates with the editing rules (`Backup::validate`), checks file checksums, and shows current vs backup counts. Apply needs the typed word "שחזור" and a backup downloaded in the last 3 hours; files are copied in first, then one transaction replaces all content; old files are never deleted; the job and staging are removed; a job can be used once.
+- Tests: full round trip through the routes (restored data equals the backup), typed word, CSRF, fresh-backup rule, hostile backup (javascript: link, `../` file name), damaged JSON, changed file bytes, non-image file, cancel, newer format version, signed-out access. `tests/js/zip.test.mjs`: round trip, CRC, damaged, cut-off, unsafe and duplicate names, compressed entries, bad offsets, entry limit; added as a `js` job in `test.yml`.
+- Checked in Chromium at phone size: download, change, check (preview table), refuse without the word, restore (home page identical to before), damaged ZIP message.
+- **Exception to "no English"**: the downloaded file is named `savion-science-backup-….zip`; a Hebrew name came out as "download" in headless Chromium, so I chose the reliable name.
+- **To verify on the live host**: PHP upload and post limits for restore pieces (512 KB) and files; time for a backup with the four games (~1.4 MB) and some images.
+
 ### Password change, teacher guide, PowerPoint links, built on 2026-12-02 (179 automated checks)
 
 - **"החלפת סיסמה"** (`/admin/password`, linked next to "יציאה"): needs the current password, rate-limited, min 8 characters; stores a new hash and a new session generation, so every other device is signed out while this one stays in. Tested with a second signed-in device.
@@ -297,9 +306,9 @@ Stage c (games and summaries done locally, see above)
 - One sample game and sample summary, deletable in one click.
 - Owner's real-Gemini test of both prompts, then fixes.
 
-Stage d (not started)
-- Browser-side backup and restore with `node:test` tests (needs `restore_jobs` and `restore_rows` migration).
-- (Done: Hebrew teacher guide; add backup to it once built.) README sections for backup/restore and the deploy workflow (the rest of the README is written); accessibility pass; check every screen for English and RTL.
+Stage d
+- (Done: browser-side backup and restore with `node:test` tests.)
+- (Done: Hebrew teacher guide, including backup.) README sections for backup/restore and the deploy workflow (the rest of the README is written); accessibility pass; check every screen for English and RTL.
 
 Stage e
 - `.github/workflows/test.yml` and `deploy.yml`, GitHub Secrets, push (ask first).

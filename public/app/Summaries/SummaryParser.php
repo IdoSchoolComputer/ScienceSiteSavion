@@ -98,6 +98,27 @@ final class SummaryParser
     }
 
     /**
+     * Keeps only known block types and fields, as plain trimmed strings.
+     * @param array<mixed> $blocks
+     * @return list<array{type:string,text:string,definition:string}>
+     */
+    public static function cleanBlocks(array $blocks): array
+    {
+        $clean = [];
+        foreach ($blocks as $block) {
+            if (!is_array($block) || !in_array($block['type'] ?? '', ['heading', 'paragraph', 'bullet', 'term'], true)) {
+                continue;
+            }
+            $clean[] = [
+                'type' => $block['type'],
+                'text' => trim(str_replace(["\r", "\n"], ' ', (string) ($block['text'] ?? ''))),
+                'definition' => $block['type'] === 'term' ? trim(str_replace(["\r", "\n"], ' ', (string) ($block['definition'] ?? ''))) : '',
+            ];
+        }
+        return $clean;
+    }
+
+    /**
      * Hebrew problems for a summary (parsed or edited), each tied to a block index or null for the whole summary.
      * @param list<array{type:string,text:string,definition:string}> $blocks
      * @param list<string> $unrecognized

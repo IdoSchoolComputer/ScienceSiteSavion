@@ -331,6 +331,76 @@ $check('this device stays signed in', $get('/admin')->status === 200);
 $check('other devices are signed out', ($otherApp->handle(new Request('GET', '/admin', server: ['REMOTE_ADDR' => '10.0.0.2']))->headers['Location'] ?? '') === '/admin/login');
 $password = $newPassword;
 
+// --- Backup and restore (through the same routes the browser uses)
+$json = static fn (\App\Http\Response $r): array => json_decode($r->body, true) ?: [];
+$snapshot = static fn (): array => [
+    $db->all('SELECT id, name, position, hidden, deleted_at FROM grades ORDER BY id'),
+    $db->all('SELECT id, grade_id, name, position, hidden, deleted_at FROM topics ORDER BY id'),
+    $db->all('SELECT id, topic_id, type, title, data, status, hidden, position, published_at, deleted_at FROM items ORDER BY id'),
+    $db->all('SELECT id, sha256 FROM game_sources ORDER BY id'),
+    $db->all('SELECT id, stored_name, sha256 FROM files ORDER BY id'),
+];
+$check('backup page opens', str_contains($get('/admin/backup')->body, 'הורדת גיבוי'));
+$exported = $get('/admin/backup/content');
+$content = $exported->body;
+$backupData = json_decode($content, true);
+$check('backup holds all content but no password or sessions', ($exported->headers['Cache-Control'] ?? '') === 'no-store' && $backupData['format'] === 'savion-backup'
+    && count($backupData['items']) === (int) $db->value('SELECT COUNT(*) FROM items') && !str_contains($content, 'password') && !str_contains($content, '$2y$'));
+$before = $snapshot();
+$fileBytes = [];
+foreach ($backupData['files'] as $f) {
+    $fileBytes[$f['stored_name']] = $app->handle(new Request('GET', '/admin/backup/file', query: ['id' => (string) $f['id']], server: ['REMOTE_ADDR' => '10.0.0.1']))->body;
+}
+$check('backup can fetch every stored file, also of deleted items', count($fileBytes) === count($backupData['files']) && !in_array('', $fileBytes, true));
+$stage = static function (string $content, array $files) use ($post, $token, $app, $json): string {
+    $job = $json($post('/admin/restore/start', ['csrf' => $token()]))['job'];
+    foreach (str_split($content, 100000) as $seq => $piece) {
+        $post('/admin/restore/chunk', ['csrf' => $token(), 'job' => $job, 'seq' => (string) $seq, 'data' => $piece]);
+    }
+    foreach ($files as $name => $bytes) {
+        $tmp = tempnam(sys_get_temp_dir(), 'rs');
+        file_put_contents($tmp, $bytes);
+        $app->handle(new Request('POST', '/admin/restore/file', post: ['csrf' => $token(), 'job' => $job, 'name' => $name], server: ['REMOTE_ADDR' => '10.0.0.1'],
+            files: ['file' => ['name' => $name, 'tmp_name' => $tmp, 'error' => UPLOAD_ERR_OK, 'size' => strlen($bytes)]]));
+    }
+    return $job;
+};
+// Change things after the backup, then restore and compare.
+$post('/admin/grade', ['csrf' => $token(), 'name' => 'כיתה שתימחק בשחזור']);
+$db->run("UPDATE items SET title = 'שונה אחרי הגיבוי' WHERE id = ?", [$summaryId]);
+$job = $stage($content, $fileBytes);
+$preview = $json($post('/admin/restore/preview', ['csrf' => $token(), 'job' => $job]));
+$check('preview compares the backup with the site', $preview['errors'] === [] && $preview['missing'] === [] && $preview['backup']['items'] < $preview['current']['items'] + 50
+    && $preview['current']['grades'] === $preview['backup']['grades'] + 1);
+$check('restore needs the typed word', str_contains($post('/admin/restore/apply', ['csrf' => $token(), 'job' => $job, 'confirm' => 'כן'])->body, 'שחזור') && $db->value("SELECT COUNT(*) FROM grades WHERE name = 'כיתה שתימחק בשחזור'") == 1);
+$check('restore needs CSRF', $post('/admin/restore/apply', ['csrf' => 'bad', 'job' => $job, 'confirm' => 'שחזור'])->status === 403);
+$db->run("UPDATE settings SET value = ? WHERE name = 'last_backup_at'", [(string) (time() - 4 * 3600)]);
+$check('restore needs a fresh backup first', str_contains($post('/admin/restore/apply', ['csrf' => $token(), 'job' => $job, 'confirm' => 'שחזור'])->body, 'להוריד גיבוי'));
+$get('/admin/backup/content');
+$applied = $post('/admin/restore/apply', ['csrf' => $token(), 'job' => $job, 'confirm' => 'שחזור']);
+$check('restore applies', ($json($applied)['ok'] ?? false) === true);
+$check('restored content equals the backup', $snapshot() === $before);
+$check('restore job is cleaned up', (int) $db->value('SELECT COUNT(*) FROM restore_rows') === 0 && !is_dir($uploadsDir . '/restore/' . $job));
+$check('a used restore job cannot be applied again', $post('/admin/restore/apply', ['csrf' => $token(), 'job' => $job, 'confirm' => 'שחזור'])->status === 400);
+$check('password survives a restore', password_verify($password, (string) $db->value("SELECT value FROM settings WHERE name = 'password_hash'")) && $get('/admin')->status === 200);
+
+$hostile = $backupData;
+$hostile['items'][] = ['id' => 999999, 'topic_id' => $topicId, 'type' => 'link', 'title' => 'x', 'description' => '', 'data' => ['url' => 'javascript:alert(1)'],
+    'status' => 'published', 'hidden' => 0, 'position' => 1, 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00', 'published_at' => null, 'deleted_at' => null];
+$hostile['files'][] = ['id' => 999999, 'stored_name' => '../../index.php', 'original_name' => 'x', 'mime' => 'image/png', 'size' => 1, 'sha256' => str_repeat('0', 64), 'created_at' => '2026-01-01 00:00:00'];
+$job = $stage(json_encode($hostile, JSON_UNESCAPED_UNICODE), $fileBytes);
+$errors = $json($post('/admin/restore/preview', ['csrf' => $token(), 'job' => $job]))['errors'];
+$check('hostile backup is refused with Hebrew reasons', count($errors) === 2 && str_contains($errors[0], 'פגום') && $post('/admin/restore/apply', ['csrf' => $token(), 'job' => $job, 'confirm' => 'שחזור'])->status === 400 && $snapshot() === $before);
+$job = $stage('{"format":"savion-backup","version":1,"grades":[', []);
+$check('damaged backup is refused', str_contains($json($post('/admin/restore/preview', ['csrf' => $token(), 'job' => $job]))['errors'][0] ?? '', 'פגום'));
+$job = $stage($content, array_map(static fn (string $b): string => $b . 'x', $fileBytes));
+$check('a changed file is caught by its checksum', $json($post('/admin/restore/preview', ['csrf' => $token(), 'job' => $job]))['missing'] !== [] || $fileBytes === []);
+$check('a non-image file in the backup is refused', ($json($app->handle(new Request('POST', '/admin/restore/file', post: ['csrf' => $token(), 'job' => $job, 'name' => str_repeat('a', 32) . '.png'],
+    server: ['REMOTE_ADDR' => '10.0.0.1'], files: ['file' => ['name' => 'x', 'tmp_name' => (static function () { $t = tempnam(sys_get_temp_dir(), 'rs'); file_put_contents($t, '<?php'); return $t; })(), 'error' => UPLOAD_ERR_OK, 'size' => 5]])))['error'] ?? '') !== '');
+$post('/admin/restore/cancel', ['csrf' => $token(), 'job' => $job]);
+$check('cancel removes the staged files', !is_dir($uploadsDir . '/restore/' . $job));
+$check('a newer backup version is refused', str_contains(\App\Backup\Backup::validate(['format' => 'savion-backup', 'version' => 99])[0][0], 'גרסה חדשה'));
+
 // --- Editing, ordering, hiding, recycle bin, grades and topics
 $deckId = (int) $db->value("SELECT MIN(id) FROM items WHERE type = 'deck' AND deleted_at IS NULL");
 $deckRow = static fn (): array => $db->one('SELECT * FROM items WHERE id = ?', [$deckId]);
@@ -421,6 +491,10 @@ $post('/admin/item/hide', ['csrf' => $token(), 'id' => (string) $deckId]);
 $check('signed-out teachers cannot change grades or items', (int) $db->value('SELECT COUNT(*) FROM grades WHERE deleted_at IS NULL') === $before
     && (int) $deckRow()['hidden'] === 0);
 $check('signed-out teachers cannot open the bin', ($get('/admin/bin')->headers['Location'] ?? '') === '/admin/login');
+$jobsBefore = (int) $db->value('SELECT COUNT(*) FROM restore_jobs');
+$check('signed-out visitors cannot download a backup', ($get('/admin/backup/content')->headers['Location'] ?? '') === '/admin/login'
+    && in_array($post('/admin/restore/start', ['csrf' => $token()])->status, [303, 403], true)
+    && (int) $db->value('SELECT COUNT(*) FROM restore_jobs') === $jobsBefore);
 
 $get('/admin/login');
 for ($i = 0; $i < 5; $i++) {
@@ -449,9 +523,11 @@ $logged = ErrorLog::describe(new PDOException("Access denied for user 'dbuser'@'
 $check('log hides config values', !str_contains($logged, 'dbuser') && !str_contains($logged, 's3cret') && str_contains($logged, 'Access denied'));
 $check('log withholds parse messages', !str_contains(ErrorLog::describe(new ParseError('unexpected s3cret'), null), 's3cret'));
 
-array_map('unlink', glob($uploadsDir . '/files/*') ?: []);
-@rmdir($uploadsDir . '/files');
-@unlink($uploadsDir . '/.htaccess');
+// Remove the temporary uploads folder and everything in it.
+$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($uploadsDir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+foreach (is_dir($uploadsDir) ? $it : [] as $entry) {
+    $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+}
 @rmdir($uploadsDir);
 
 echo "\n$passed passed, $failed failed\n";

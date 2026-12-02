@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App;
 
 use App\Auth\Auth;
+use App\Backup\Backup;
 use App\Auth\Csrf;
 use App\Auth\RateLimiter;
 use App\Auth\Session;
@@ -25,6 +26,8 @@ final class App
     private Csrf $csrf;
     private Content $content;
     private FileStore $files;
+    private Backup $backup;
+    private Settings $settings;
 
     public function __construct(private Config $config, Database $db, private Session $session)
     {
@@ -32,6 +35,8 @@ final class App
         $this->csrf = new Csrf($session);
         $this->content = new Content($db);
         $this->files = new FileStore($db, $config->uploadsDir());
+        $this->backup = new Backup($db, $config->uploadsDir());
+        $this->settings = new Settings($db);
     }
 
     public function handle(Request $request): Response
@@ -176,6 +181,9 @@ final class App
                 '/admin/link' => $this->linkForm($request),
                 '/admin/password' => $this->passwordForm($request),
                 '/admin/guide' => $this->adminPage('admin/guide', ['title' => 'מדריך למורים']),
+                '/admin/backup' => $this->adminPage('admin/backup', ['title' => 'גיבוי ושחזור', 'counts' => $this->backup->counts(), 'lastBackup' => $this->settings->get('last_backup_at')]),
+                '/admin/backup/content' => $this->backupContent(),
+                '/admin/backup/file' => $this->backupFile((int) ($request->query['id'] ?? 0)),
                 '/admin/structure' => $this->structurePage(),
                 '/admin/bin' => $this->adminPage('admin/bin', ['title' => 'סל המחזור', 'bin' => $this->content->recycleBin(), 'flash' => $this->flash()]),
                 default => $this->notFound(),
@@ -203,6 +211,9 @@ final class App
                 return $this->gradeForm($request);
             case '/admin/topic/edit':
                 return $this->topicEdit($request);
+        }
+        if (preg_match('#^/admin/restore/(start|chunk|file|preview|apply|cancel)$#', $request->path, $match)) {
+            return $this->restore($match[1], $request);
         }
         if (preg_match('#^/admin/(item|topic|grade)/(publish|hide|show|duplicate|up|down|delete|restore)$#', $request->path, $match)) {
             return $this->quickAction($match[1], $match[2], (int) $request->input('id'));
@@ -377,7 +388,7 @@ final class App
                     'status' => $existing['status'],
                     'title' => $existing['title'],
                     'abstract' => (string) ($existing['data']['abstract'] ?? ''),
-                    'blocks' => self::cleanBlocks(is_array($existing['data']['blocks'] ?? null) ? $existing['data']['blocks'] : []),
+                    'blocks' => SummaryParser::cleanBlocks(is_array($existing['data']['blocks'] ?? null) ? $existing['data']['blocks'] : []),
                     'topic' => (int) $existing['topic_id'],
                     'unrecognized' => '',
                 ]);
@@ -429,7 +440,7 @@ final class App
             'status' => $existing['status'] ?? 'draft',
             'title' => trim($request->input('title')),
             'abstract' => trim($request->input('abstract')),
-            'blocks' => self::cleanBlocks($request->records('blocks', ['type', 'text', 'definition'], SummaryParser::MAX_BLOCKS + 1)),
+            'blocks' => SummaryParser::cleanBlocks($request->records('blocks', ['type', 'text', 'definition'], SummaryParser::MAX_BLOCKS + 1)),
             'topic' => (int) $request->input('topic'),
             'unrecognized' => trim($request->input('unrecognized')),
         ];
@@ -512,27 +523,6 @@ final class App
     private static function emptySummary(int $topicId): array
     {
         return ['id' => 0, 'version' => 0, 'status' => 'draft', 'title' => '', 'abstract' => '', 'blocks' => [], 'topic' => $topicId, 'unrecognized' => ''];
-    }
-
-    /**
-     * Keeps only known block types and fields, as plain trimmed strings.
-     * @param array<mixed> $blocks
-     * @return list<array{type:string,text:string,definition:string}>
-     */
-    private static function cleanBlocks(array $blocks): array
-    {
-        $clean = [];
-        foreach ($blocks as $block) {
-            if (!is_array($block) || !in_array($block['type'] ?? '', ['heading', 'paragraph', 'bullet', 'term'], true)) {
-                continue;
-            }
-            $clean[] = [
-                'type' => $block['type'],
-                'text' => trim(str_replace(["\r", "\n"], ' ', (string) ($block['text'] ?? ''))),
-                'definition' => $block['type'] === 'term' ? trim(str_replace(["\r", "\n"], ' ', (string) ($block['definition'] ?? ''))) : '',
-            ];
-        }
-        return $clean;
     }
 
     /** The topic (and its grade) a prompt is filled with; falls back to the first topic. @return array{id:int,grade:string,topic:string} */
@@ -661,6 +651,75 @@ final class App
             }
         }
         return $this->adminPage('admin/password', ['title' => 'החלפת סיסמה', 'error' => $error]);
+    }
+
+    /** All content as JSON, for the browser to put into the backup ZIP. */
+    private function backupContent(): Response
+    {
+        $this->settings->set('last_backup_at', (string) time());
+        return self::json($this->backup->export());
+    }
+
+    /** One stored file for the backup (any file, also those of drafts and the recycle bin). */
+    private function backupFile(int $id): Response
+    {
+        $file = $this->files->find($id);
+        if ($file === null) {
+            return $this->notFound();
+        }
+        return new Response((string) file_get_contents($file['path']), 200, ['Content-Type' => 'application/octet-stream']);
+    }
+
+    /** The restore steps, called by assets/js/backup.js. Every answer is JSON with a Hebrew "error" when something is wrong. */
+    private function restore(string $step, Request $request): Response
+    {
+        $job = $request->input('job');
+        switch ($step) {
+            case 'start':
+                return self::json(['job' => $this->backup->startJob(), 'chunk' => Backup::MAX_CHUNK_BYTES]);
+            case 'chunk':
+                $error = $this->backup->addChunk($job, (int) $request->input('seq'), $request->input('data'));
+                return self::json($error === null ? ['ok' => true] : ['error' => $error], $error === null ? 200 : 400);
+            case 'file':
+                $upload = $request->file('file');
+                $error = $upload === null ? 'קובץ מהגיבוי לא התקבל.' : $this->backup->addFile($job, $request->input('name'), $upload);
+                return self::json($error === null ? ['ok' => true] : ['error' => $error], $error === null ? 200 : 400);
+            case 'preview':
+                $preview = $this->backup->preview($job);
+                return self::json([
+                    'errors' => $preview['errors'],
+                    'missing' => $preview['missing'],
+                    'backup' => $preview['counts'],
+                    'current' => $this->backup->counts(),
+                ]);
+            case 'apply':
+                if (trim($request->input('confirm')) !== 'שחזור') {
+                    return self::json(['error' => 'כדי לשחזר, כתבו בתיבה את המילה: שחזור'], 400);
+                }
+                $last = (int) $this->settings->get('last_backup_at');
+                if (time() - $last > 3 * 3600) {
+                    return self::json(['error' => 'לפני שחזור צריך להוריד גיבוי של מה שיש באתר עכשיו (כפתור "הורדת גיבוי"), ואז לנסות שוב.'], 400);
+                }
+                $error = $this->backup->apply($job);
+                if ($error === null) {
+                    $this->session->set('flash', ['השחזור הושלם. בדקו שהכול נראה כמו שציפיתם.']);
+                }
+                return self::json($error === null ? ['ok' => true] : ['error' => $error], $error === null ? 200 : 400);
+            case 'cancel':
+                $this->backup->discard($job);
+                return self::json(['ok' => true]);
+        }
+        return $this->notFound();
+    }
+
+    /** @param array<mixed> $data */
+    private static function json(array $data, int $status = 200): Response
+    {
+        return new Response(
+            json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_INVALID_UTF8_SUBSTITUTE),
+            $status,
+            ['Content-Type' => 'application/json; charset=UTF-8']
+        );
     }
 
     private function structurePage(array $errors = []): Response

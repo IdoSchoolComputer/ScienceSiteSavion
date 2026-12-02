@@ -31,7 +31,8 @@ Full detail: `docs/plan.md`, section "Status".
 | Admin "קישור או קובץ": https links, image and PDF uploads served through PHP | Built and tested locally, not yet deployed |
 | Student search, "נוספו לאחרונה", grade pages | Built and tested locally, not yet deployed |
 | Change password, Hebrew teacher guide in the admin | Built and tested locally, not yet deployed |
-| Drag reorder, backup and restore | Planned |
+| Backup and restore (browser-built ZIP, staged and previewed restore) | Built and tested locally, not yet deployed |
+| Drag reorder, sample content, diagnostics page | Planned |
 | GitHub Actions test and FTPS deploy workflows | Written; deploy not yet run (needs the FTP secrets) |
 
 ## How teachers use Gemini (the design)
@@ -216,4 +217,21 @@ and a new password, and old sessions stay signed out.
 
 ## Backups
 
-The in-site backup is not built yet. Until it is, export the database from phpMyAdmin.
+In the admin, "גיבוי" → "הורדת גיבוי" downloads one ZIP with all content: grades, topics, every item (drafts and
+the recycle bin included), game sources and uploaded files. It holds no password, sessions or config. The ZIP is
+built in the browser from `/admin/backup/content` and `/admin/backup/file?id=N`, so the server needs no ZipArchive.
+
+**Restore** (same screen): choose the ZIP, press "בדיקת הגיבוי". The browser sends it in pieces to staging tables
+(`restore_jobs`, `restore_rows`) and files to `uploads/restore/<job>/`; the server validates everything with the same
+rules as normal editing and shows current vs backup counts. Nothing changes until the teacher types "שחזור", and
+only if a backup of the current state was downloaded in the last three hours. Then all content is replaced in one
+transaction. Files are copied in before the transaction and old files are never deleted, so a failed restore leaves
+the site as it was. The password and sessions are untouched.
+
+A phpMyAdmin export (Export → SQL) is a second safety net; it does not include `uploads/`.
+
+Tests: the PHP suite covers a full round trip and hostile or damaged backups; the ZIP code has its own tests:
+
+```sh
+node --test 'tests/js/*.test.mjs'
+```
