@@ -203,9 +203,23 @@ Report for each, with what was and wasn't tested: phone and desktop RTL with no 
 
 Paste box for game code; printable summaries; QR code per topic for the projector; teacher-visible change history; automatic backup reminder.
 
-## Status (2026-11-29)
+## Status (updated 2026-12-02)
 
-At the owner's request, this session built only a minimal working core. Continue from here.
+At the owner's request, only a minimal working core was built first (2026-11-29). Continue from here.
+
+### Games, built locally on 2026-12-02 (63 automated checks; not yet pushed or deployed)
+
+Changes agreed with the owner, which win over the earlier text of this plan:
+- **Games are embedded inline on the topic page**, like the early alpha, instead of only a link to a player page. The topic page embeds `/game/N` in a same-origin frame; that player page carries the strict policy below and runs the game in a nested sandboxed `srcdoc` frame. The topic page's own policy now allows `frame-src 'self'` as well as Google Slides.
+- **The Google Sites module bar and links dialog are replaced by live-site links.** The adapted copies have the bar, the dialog and the top-window navigation removed. The topic page draws its own module bar: the topics that have a published game in the same progress group (across grades, in site order), each linking to its topic page, plus a "המצגות של הנושא" button that jumps to that topic's slide decks.
+- **Games show in full**: the game reports its height; the player and the topic page resize the frames so there is no inner scrollbar (capped at 12000 px).
+- **Fullscreen**: a "מסך מלא" button on every game. Real fullscreen where the browser allows it; otherwise the game fills the window with a close button and Escape (iPhones, iPads). The player page has its own button when opened alone.
+- **Upload** (admin, "משחק"): `.html` up to 1 MB, valid UTF-8, stored in `game_sources` (no migration needed), saved as a draft, previewed at `/game/N` (teachers only for drafts), then published. Warnings for external resources, missing Hebrew or `dir="rtl"`, `alert/confirm`, forms. Optional progress group name (use `scouts` for the four module games).
+- **Progress** is kept per group in the student's browser (`savion:group:<name>` or `savion:game:<id>`); the game sees a replacement `localStorage`/`sessionStorage`, and `alert()` shows an in-game message. Checked in a browser: points set in module 1 appeared in module 2.
+- `tools/adapt-games.php` makes the adapted copies from `FinalGames/` into `reference/games/` (both Git-ignored).
+- **Still to verify**: progress backup download inside the sandbox, the in-game `alert` message, real fullscreen with a genuine click, phone width, and the same on the live host (including the live host's upload limits: upload module 1, 453 KB, first).
+- **Known data issue**: the seed files the body-systems deck under "חזרה וסיכום", so the topic "מערכות בגוף ומאזן מים" has no slides. There is no move/edit feature yet.
+- **Looks**: new stylesheet (gradient hero, topic tiles with icons, breadcrumbs, rounded cards, phone layout). The home page does not show the decks; the 2x2 deck grid was written, then dropped by the owner ("nvm"; it is in `git stash`).
 
 ### Built and tested locally (39 automated checks, plus an HTTP smoke test)
 
@@ -218,7 +232,7 @@ At the owner's request, this session built only a minimal working core. Continue
 ### Not built yet
 
 Stage a leftovers
-- Official logo (`assets/logo.png` not supplied): copy and resize into `public/assets/img/` (`logo.png`), browser icon, home and login screens, palette from the logo (current palette is provisional).
+- (Done: official logo, browser icons and logo-based palette.)
 - Change-password screen; diagnostics page (PHP version, extensions, limits, InnoDB, writability, HTTPS detection).
 - Separate rate-limit counter for previously trusted browsers, and the global limit (today: per IP only, so a shared school IP can delay teachers up to 5 minutes).
 - Custom Hebrew messages for any browser-default validation; `ErrorDocument` pages in `.htaccess`.
@@ -230,9 +244,9 @@ Stage b leftovers
 - Deck title auto-fill; message for Drive PowerPoint links; remember last grade as well as topic.
 - Timed phone-size deck add and a visual phone and desktop walk-through (not done).
 
-Stage c (not started)
-- HTML game upload, sandbox player, storage shim, shared progress group, Gemini game prompt.
-- Adapt the four games from `FinalGames/` into `reference/games/` (remove module bar and links dialog).
+Stage c (games done locally, see above; summaries not started)
+- Gemini game prompt (the copied prompt in the admin).
+- One sample game, deletable in one click.
 - Summaries: editor, Gemini prompt, import parser and tests, `docs/gemini-formats.md`.
 - One sample game and sample summary, deletable in one click.
 
@@ -252,7 +266,7 @@ Stage e
 - Seen live: HTTPS, rewrite rules, Hebrew error page, CSS and fonts, long cache headers, `app/` and `config/` blocked. Not yet verified: database connection, migrations, setup, login, decks (all need the owner's config), PHP version, InnoDB.
 - Blocked and unknown pages: a blocked path redirects to the host's own (English) error page.
 - The host's placeholder `htdocs/index2.html` is still there (English; owner may delete it).
-- Nothing has been pushed to GitHub. FTP deploy workflow not set up.
+- The site code up to commit 94243c4 is on GitHub (`main`). FTP deploy workflow not set up.
 - Fixed on the live host: `app/Config.php` had been left out by a case-insensitive ignore rule. A private log (`uploads/private/errors.log`) was added.
 - Verified live (2026-11-29): database connection, migrations, seed, home page, all five topic pages, a deck rendering, redirect to setup. Still to verify live: setup, login, adding content, PHP version, InnoDB, signed-out and school-network deck access, phone.
 - Added: quick links bar, the official logo (`assets/logo.webp`, 170x150, white background) with browser icons, and a palette taken from it. A higher-resolution logo would look sharper on a projector.
