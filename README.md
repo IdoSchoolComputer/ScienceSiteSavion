@@ -24,17 +24,17 @@ Full detail: `docs/plan.md`, section "Status".
 | Setup, shared-password login, CSRF, rate limit, sessions, security headers | Built, tested, live |
 | Student home and topic pages, embedded Google Slides, the four seed decks | Built, live |
 | Admin: add a deck (preview, draft or publish), add a topic, publish, remove | Built, live |
-| Admin: edit, hide, duplicate, reorder, recycle bin, edit-conflict warning, grades and topics manager | Built and tested locally, not yet deployed |
-| HTML games: upload, sandboxed player, inline on topic pages, shared progress, fullscreen | Built and tested locally, not yet deployed |
+| Admin: edit, hide, duplicate, reorder, recycle bin, edit-conflict warning, grades and topics manager | Built, deployed 2026-12-02 |
+| HTML games: upload, sandboxed player, inline on topic pages, shared progress, fullscreen | Built, deployed 2026-12-02 |
 | Gemini prompts for summaries and games ("העתקת הנחיה ל-Gemini") | Built and tested locally, not yet tried in real Gemini |
-| Summaries with Gemini import ("ייבוא חכם"), card editor, student summary pages | Built and tested locally, not yet deployed |
-| Admin "קישור או קובץ": https links, image and PDF uploads served through PHP | Built and tested locally, not yet deployed |
-| Student search, "נוספו לאחרונה", grade pages | Built and tested locally, not yet deployed |
-| Change password, Hebrew teacher guide in the admin | Built and tested locally, not yet deployed |
-| Backup and restore (browser-built ZIP, staged and previewed restore) | Built and tested locally, not yet deployed |
+| Summaries with Gemini import ("ייבוא חכם"), card editor, student summary pages | Built, deployed 2026-12-02 |
+| Admin "קישור או קובץ": https links, image and PDF uploads served through PHP | Built, deployed 2026-12-02 |
+| Student search, "נוספו לאחרונה", grade pages | Built, deployed 2026-12-02 |
+| Change password, Hebrew teacher guide in the admin | Built, deployed 2026-12-02 |
+| Backup and restore (browser-built ZIP, staged and previewed restore) | Built, deployed 2026-12-02 |
 | Visual redesign | Proposal with three mockups in `docs/design/plan.md`, waiting for the owner's choice |
 | Drag reorder, sample content, diagnostics page | Planned |
-| GitHub Actions test and FTPS deploy workflows | Written; deploy not yet run (needs the FTP secrets) |
+| GitHub Actions test and FTPS deploy workflows | Working: first deploy 2026-12-02 (Actions → Deploy → Run workflow) |
 
 ## How teachers use Gemini (the design)
 
