@@ -6,7 +6,7 @@ namespace App\Http;
 final class SecurityHeaders
 {
     private const DEFAULT_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
-        . "font-src 'self'; connect-src 'self'; frame-src https://docs.google.com; form-action 'self'; "
+        . "font-src 'self'; connect-src 'self'; frame-src 'self' https://docs.google.com; form-action 'self'; "
         . "base-uri 'none'; frame-ancestors 'none'";
 
     public static function apply(Response $response, Request $request, int $hstsSeconds): Response

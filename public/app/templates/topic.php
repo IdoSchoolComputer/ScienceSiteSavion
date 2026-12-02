@@ -1,14 +1,40 @@
-<p><a href="/">חזרה לדף הבית</a> · <?= e($topic['grade_name']) ?></p>
-<h1><?= e($topic['name']) ?></h1>
-<?php if ($decks === []): ?>
-  <p>עוד לא הוספו חומרים לנושא הזה. כדאי לחזור בקרוב.</p>
-<?php else: ?>
-  <h2>מצגות</h2>
-  <?php foreach ($decks as $item): ?>
-    <article class="card">
-      <h3><?= e($item['title']) ?></h3>
-      <iframe class="deck" src="<?= e($item['deck']->embedUrl()) ?>" title="<?= e($item['title']) ?>" loading="lazy" allowfullscreen></iframe>
-      <p><a href="<?= e($item['deck']->openUrl()) ?>" target="_blank" rel="noopener">פתיחה במסך מלא</a></p>
-    </article>
-  <?php endforeach ?>
+<nav class="crumbs" aria-label="מיקום באתר"><a href="/">דף הבית</a> <span aria-hidden="true">›</span> <?= e($topic['grade_name']) ?></nav>
+<h1 class="page-title"><?= e($topic['name']) ?></h1>
+<?php if ($games === [] && $decks === []): ?>
+  <p class="empty">עוד לא הוספו חומרים לנושא הזה. כדאי לחזור בקרוב.</p>
 <?php endif ?>
+
+<?php foreach ($games as $game): ?>
+  <section class="game-section" aria-labelledby="game-<?= (int) $game['id'] ?>">
+    <div class="game-head">
+      <h2 id="game-<?= (int) $game['id'] ?>">🎮 <?= e($game['title']) ?></h2>
+      <span class="game-actions">
+        <?php if ($decks !== []): ?><a class="btn" href="#decks">📑 המצגות של הנושא</a><?php endif ?>
+        <button type="button" class="btn" data-fullscreen="frame-<?= (int) $game['id'] ?>" hidden>⛶ מסך מלא</button>
+        <a class="btn ghost" href="/game/<?= (int) $game['id'] ?>" target="_blank" rel="noopener">פתיחה בחלון נפרד</a>
+      </span>
+    </div>
+    <?php if (count($game['modules']) > 1): ?>
+      <nav class="modules" aria-label="מעבר בין המודולים">
+        <?php foreach ($game['modules'] as $index => $module): ?>
+          <a href="/topic/<?= (int) $module['id'] ?>"<?= (int) $module['id'] === (int) $topic['id'] ? ' aria-current="page"' : '' ?>><span class="num"><?= $index + 1 ?></span> <?= e($module['name']) ?></a>
+        <?php endforeach ?>
+      </nav>
+    <?php endif ?>
+    <iframe class="game" id="frame-<?= (int) $game['id'] ?>" src="/game/<?= (int) $game['id'] ?>" title="<?= e($game['title']) ?>" loading="lazy" allow="fullscreen" allowfullscreen></iframe>
+  </section>
+<?php endforeach ?>
+
+<?php if ($decks !== []): ?>
+  <section id="decks" aria-labelledby="decks-title">
+    <h2 id="decks-title">📑 מצגות</h2>
+    <?php foreach ($decks as $item): ?>
+      <article class="card">
+        <h3><?= e($item['title']) ?></h3>
+        <iframe class="deck" src="<?= e($item['deck']->embedUrl()) ?>" title="<?= e($item['title']) ?>" loading="lazy" allowfullscreen></iframe>
+        <p><a href="<?= e($item['deck']->openUrl()) ?>" target="_blank" rel="noopener">פתיחה במסך מלא</a></p>
+      </article>
+    <?php endforeach ?>
+  </section>
+<?php endif ?>
+<?php if ($games !== []): ?><script src="<?= e(asset('js/topic.js')) ?>" defer></script><?php endif ?>

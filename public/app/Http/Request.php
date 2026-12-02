@@ -18,6 +18,7 @@ final class Request
         public readonly array $post = [],
         public readonly array $cookies = [],
         public readonly array $server = [],
+        public readonly array $files = [],
     ) {
     }
 
@@ -31,6 +32,7 @@ final class Request
             $_POST,
             $_COOKIE,
             $_SERVER,
+            $_FILES,
         );
     }
 
@@ -48,6 +50,16 @@ final class Request
     {
         $value = $this->post[$name] ?? '';
         return is_string($value) ? $value : '';
+    }
+
+    /** The uploaded file with this field name, or null when none was chosen. @return array<string,mixed>|null */
+    public function file(string $name): ?array
+    {
+        $file = $this->files[$name] ?? null;
+        if (!is_array($file) || !is_string($file['tmp_name'] ?? null) || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+            return null;
+        }
+        return $file;
     }
 
     public function cookie(string $name): string

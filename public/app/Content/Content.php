@@ -53,11 +53,95 @@ final class Content
         return array_map(self::withDeck(...), $rows);
     }
 
+    /** @return list<array<string,mixed>> */
+    public function visibleGames(int $topicId): array
+    {
+        return $this->db->all(
+            'SELECT i.id, i.title FROM ' . self::JOINED . ' WHERE ' . self::VISIBLE . "
+             AND i.type = 'game' AND i.topic_id = ? ORDER BY i.position, i.id",
+            [$topicId]
+        );
+    }
+
+    /**
+     * A game with its source, for the player. Drafts only when $includeDrafts (a signed-in teacher).
+     * @return array<string,mixed>|null
+     */
+    public function game(int $id, bool $includeDrafts): ?array
+    {
+        $visible = $includeDrafts
+            ? 'i.deleted_at IS NULL AND t.deleted_at IS NULL AND g.deleted_at IS NULL'
+            : self::VISIBLE;
+        $row = $this->db->one(
+            'SELECT i.id, i.title, i.topic_id, i.data FROM ' . self::JOINED . " WHERE $visible AND i.type = 'game' AND i.id = ?",
+            [$id]
+        );
+        if ($row === null) {
+            return null;
+        }
+        $data = json_decode((string) $row['data'], true) ?: [];
+        $html = $this->db->value('SELECT html FROM game_sources WHERE id = ?', [(int) ($data['source_id'] ?? 0)]);
+        if (!is_string($html)) {
+            return null;
+        }
+        $row['html'] = $html;
+        $row['group'] = (string) ($data['group'] ?? '');
+        return $row;
+    }
+
+    /**
+     * Topics that have a published game in the same progress group, in site order (across grades).
+     * @return list<array<string,mixed>>
+     */
+    public function gameModules(string $group): array
+    {
+        if ($group === '') {
+            return [];
+        }
+        $rows = $this->db->all(
+            'SELECT t.id, t.name, i.data FROM ' . self::JOINED . ' WHERE ' . self::VISIBLE . "
+             AND i.type = 'game' ORDER BY g.position, g.id, t.position, t.id, i.position, i.id"
+        );
+        $modules = [];
+        foreach ($rows as $row) {
+            $data = json_decode((string) $row['data'], true) ?: [];
+            if (($data['group'] ?? '') === $group && !isset($modules[$row['id']])) {
+                $modules[$row['id']] = ['id' => $row['id'], 'name' => $row['name']];
+            }
+        }
+        return array_values($modules);
+    }
+
+    public function addGame(int $topicId, string $title, string $html, string $group, bool $publish): int
+    {
+        return (int) $this->db->transaction(function () use ($topicId, $title, $html, $group, $publish): int {
+            $this->db->run(
+                'INSERT INTO game_sources (html, size, sha256, created_at) VALUES (?, ?, ?, NOW())',
+                [$html, strlen($html), hash('sha256', $html)]
+            );
+            $sourceId = $this->db->lastId();
+            $position = (int) $this->db->value('SELECT COALESCE(MAX(position), 0) + 1 FROM items WHERE topic_id = ?', [$topicId]);
+            $this->db->run(
+                "INSERT INTO items (topic_id, type, title, description, data, status, position, created_at, updated_at, published_at)
+                 VALUES (?, 'game', ?, '', ?, ?, ?, NOW(), NOW(), IF(? = 1, NOW(), NULL))",
+                [
+                    $topicId,
+                    $title,
+                    json_encode(['source_id' => $sourceId, 'group' => $group], JSON_THROW_ON_ERROR),
+                    $publish ? 'published' : 'draft',
+                    $position,
+                    $publish ? 1 : 0,
+                ]
+            );
+            return $this->db->lastId();
+        });
+    }
+
     /** @return list<array<string,mixed>> items that are not in the recycle bin */
     public function adminItems(): array
     {
         return $this->db->all(
-            'SELECT i.id, i.title, i.status, t.name AS topic_name, g.name AS grade_name
+            'SELECT i.id, i.type, i.title, i.status, t.name AS topic_name, g.name AS grade_name
              FROM ' . self::JOINED . ' WHERE i.deleted_at IS NULL
              ORDER BY g.position, g.id, t.position, t.id, i.position, i.id'
         );

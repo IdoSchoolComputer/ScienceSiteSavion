@@ -9,6 +9,7 @@ use App\Auth\RateLimiter;
 use App\Auth\Session;
 use App\Content\Content;
 use App\Db\Database;
+use App\Games\GameCheck;
 use App\Http\Request;
 use App\Http\Response;
 use App\Http\SecurityHeaders;
@@ -53,10 +54,54 @@ final class App
                     'title' => $topic['name'],
                     'topic' => $topic,
                     'decks' => $this->content->visibleDecks((int) $match[1]),
+                    'games' => $this->games((int) $match[1]),
                 ]);
             }
         }
+        if (preg_match('#^/game/(\d{1,9})$#', $request->path, $match)) {
+            // Only a signed-in teacher may open a draft (the admin preview).
+            $teacher = $this->auth->isSetUp() && $this->auth->check();
+            $game = $this->content->game((int) $match[1], $teacher);
+            if ($game !== null) {
+                return $this->player($game, $teacher);
+            }
+        }
         return $this->notFound();
+    }
+
+    /** Games of a topic, each with the links to its sibling modules. @return list<array<string,mixed>> */
+    private function games(int $topicId): array
+    {
+        $games = [];
+        foreach ($this->content->visibleGames($topicId) as $row) {
+            $full = $this->content->game((int) $row['id'], false);
+            $row['modules'] = $full === null ? [] : $this->content->gameModules($full['group']);
+            $games[] = $row;
+        }
+        return $games;
+    }
+
+    /**
+     * The game page, shown inside the topic page and on its own. It carries its own strict policy:
+     * the game runs in a sandboxed frame that can reach nothing outside it.
+     * @param array<string,mixed> $game
+     */
+    private function player(array $game, bool $teacher): Response
+    {
+        $key = $game['group'] !== '' ? 'group:' . $game['group'] : 'game:' . $game['id'];
+        $payload = json_encode(
+            ['key' => $key, 'title' => $game['title'], 'html' => $game['html']],
+            JSON_THROW_ON_ERROR | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+        );
+        $response = new Response(View::bare('game', ['title' => $game['title'], 'payload' => $payload]));
+        $response->headers['Content-Security-Policy'] = "default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+            . "style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src data: blob:; font-src 'self' data:; "
+            . "connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'";
+        $response->headers['Content-Type'] = 'text/html; charset=UTF-8';
+        if ($teacher) {
+            $response->headers['Cache-Control'] = 'no-store';
+        }
+        return $response;
     }
 
     /** Every admin route passes through here: HTTPS, then CSRF, then login. */
@@ -67,6 +112,9 @@ final class App
         }
         if (!in_array($request->method, ['GET', 'HEAD', 'POST'], true)) {
             return $this->notFound();
+        }
+        if ($request->isPost() && $request->post === [] && (int) ($request->server['CONTENT_LENGTH'] ?? 0) > 0) {
+            return $this->message('הקובץ גדול מדי', 'השרת לא קיבל את הקובץ. נסו קובץ קטן יותר (עד 1MB).', 413);
         }
         if ($request->isPost() && !$this->csrf->isValid($request->input(Csrf::FIELD))) {
             return $this->message('הטופס פג תוקף', 'חזרו לדף הקודם, רעננו אותו ונסו שוב.', 403);
@@ -87,9 +135,10 @@ final class App
 
         if (!$request->isPost()) {
             return match ($request->path) {
-                '/admin' => $this->adminPage('admin/start', ['title' => 'ניהול', 'items' => $this->content->adminItems()]),
+                '/admin' => $this->adminPage('admin/start', ['title' => 'ניהול', 'items' => $this->content->adminItems(), 'flash' => $this->flash()]),
                 '/admin/deck' => $this->deckForm($request),
                 '/admin/topic' => $this->topicForm($request),
+                '/admin/game' => $this->gameForm($request),
                 default => $this->notFound(),
             };
         }
@@ -101,6 +150,8 @@ final class App
                 return $this->deckForm($request);
             case '/admin/topic':
                 return $this->topicForm($request);
+            case '/admin/game':
+                return $this->gameForm($request);
             case '/admin/item/publish':
                 $this->content->publish((int) $request->input('id'));
                 return Response::redirect('/admin');
@@ -177,6 +228,63 @@ final class App
             'topicId' => $topicId,
             'errors' => $errors,
             'preview' => $errors === [] ? $deck : null,
+        ]);
+    }
+
+    /** A one-time message that survives one redirect. @return list<string> */
+    private function flash(): array
+    {
+        $messages = $this->session->get('flash');
+        $this->session->set('flash', null);
+        return is_array($messages) ? array_values(array_filter($messages, 'is_string')) : [];
+    }
+
+    /** Uploads an HTML game. It is saved as a draft: preview it, then publish. */
+    private function gameForm(Request $request): Response
+    {
+        $title = trim($request->input('title'));
+        $group = trim($request->input('group'));
+        $topicId = (int) ($request->isPost() ? $request->input('topic') : $this->session->get('last_topic'));
+        $errors = [];
+
+        if ($request->isPost()) {
+            $file = $request->file('file');
+            $html = '';
+            if ($file === null) {
+                $errors[] = 'בחרו קובץ HTML של משחק.';
+            } elseif (($file['error'] ?? 0) !== UPLOAD_ERR_OK || (int) ($file['size'] ?? 0) > GameCheck::MAX_BYTES) {
+                $errors[] = 'הקובץ לא עלה, או שהוא גדול מ-1MB.';
+            } else {
+                $html = (string) file_get_contents((string) $file['tmp_name']);
+                $errors = GameCheck::analyze($html)['errors'];
+            }
+            if ($title === '' || mb_strlen($title) > 200) {
+                $errors[] = 'כתבו כותרת של עד 200 תווים.';
+            }
+            if (!preg_match('/^[a-z0-9_-]{0,40}$/', $group)) {
+                $errors[] = 'שם קבוצת ההתקדמות: אותיות אנגליות קטנות, ספרות, מקף או קו תחתון בלבד.';
+            }
+            if (!$this->content->topicExists($topicId)) {
+                $errors[] = 'בחרו נושא.';
+            }
+            if ($errors === []) {
+                $this->content->addGame($topicId, $title, $html, $group, false);
+                $this->session->set('last_topic', $topicId);
+                $this->session->set('flash', array_merge(
+                    ['המשחק נשמר כטיוטה. פתחו "תצוגה מקדימה", ודאו שהוא עובד, ואז לחצו "פרסום".'],
+                    GameCheck::analyze($html)['warnings']
+                ));
+                return Response::redirect('/admin');
+            }
+        }
+
+        return $this->adminPage('admin/game', [
+            'title' => 'הוספת משחק',
+            'grades' => $this->content->tree(),
+            'gameTitle' => $title,
+            'group' => $group,
+            'topicId' => $topicId,
+            'errors' => $errors,
         ]);
     }
 

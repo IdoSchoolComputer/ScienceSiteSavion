@@ -107,6 +107,52 @@ $post('/admin/topic', ['csrf' => $token(), 'grade' => (string) $db->value('SELEC
 $home = $get('/')->body;
 $check('new topic appears, escaped', str_contains($home, '&lt;script&gt;x') && !str_contains($home, '<script>x'));
 
+// --- HTML games (a made-up hostile sample, never a real game)
+$sample = "<!doctype html><html lang=\"he\" dir=\"rtl\"><body>שלום</body><script>try{window.top.location='https://evil.example'}catch(e){}\n"
+    . "var s='</script><script>alert(1)</script>';alert('x');</script></html>";
+$upload = static function (string $html, array $fields = []) use ($app, $token, $topicId): \App\Http\Response {
+    $tmp = tempnam(sys_get_temp_dir(), 'game');
+    file_put_contents($tmp, $html);
+    $fields += ['csrf' => $token(), 'title' => 'משחק בדיקה', 'topic' => (string) $topicId, 'group' => 'test'];
+    $files = ['file' => ['name' => 'g.html', 'tmp_name' => $tmp, 'error' => UPLOAD_ERR_OK, 'size' => strlen($html)]];
+    return $app->handle(new Request('POST', '/admin/game', post: $fields, server: ['REMOTE_ADDR' => '10.0.0.1'], files: $files));
+};
+$games = static fn (): int => (int) $db->value("SELECT COUNT(*) FROM items WHERE type = 'game'");
+$check('game form opens for teachers', $get('/admin/game')->status === 200);
+$check('empty upload is refused', $app->handle(new Request('POST', '/admin/game', post: ['csrf' => $token(), 'title' => 'x', 'topic' => (string) $topicId], server: ['REMOTE_ADDR' => '10.0.0.1']))->status === 200 && $games() === 0);
+$upload("\xff\xfe not utf8");
+$check('non-UTF-8 file is refused', $games() === 0);
+$upload(str_repeat('a', 1048577));
+$check('file over 1 MB is refused', $games() === 0);
+$upload($sample, ['group' => 'Bad Group!']);
+$check('bad group name is refused', $games() === 0);
+$upload($sample);
+$check('valid game is saved', $games() === 1);
+$gameId = (int) $db->value("SELECT MAX(id) FROM items WHERE type = 'game'");
+$check('game is saved as a draft', $db->value('SELECT status FROM items WHERE id = ?', [$gameId]) === 'draft');
+$check('upload warns about alert and navigation habits', str_contains($get('/admin')->body, 'alert'));
+$check('draft game opens for a teacher with no-store', $get("/game/$gameId")->status === 200 && ($get("/game/$gameId")->headers['Cache-Control'] ?? '') === 'no-store');
+$check('draft game is not listed for students', !str_contains($get("/topic/$topicId")->body, "/game/$gameId"));
+$post('/admin/item/publish', ['csrf' => $token(), 'id' => (string) $gameId]);
+$player = $get("/game/$gameId");
+$csp = $player->headers['Content-Security-Policy'] ?? '';
+$check('player has its own strict policy', str_contains($csp, "connect-src 'none'") && str_contains($csp, "frame-src 'none'") && str_contains($csp, "frame-ancestors 'self'") && !str_contains($csp, 'nonce'));
+$check('player frame is sandboxed without same-origin', str_contains($player->body, 'sandbox="allow-scripts allow-downloads"') && !str_contains($player->body, 'allow-same-origin'));
+$check('game source cannot close the data block', substr_count($player->body, '</script>') === 2 && str_contains($player->body, '</script'));
+$check('Hebrew is not escaped into bloat', str_contains($player->body, 'שלום'));
+$check('topic page embeds the player', str_contains($get("/topic/$topicId")->body, 'src="/game/' . $gameId . '"'));
+$check('topic page still allows its own frames', str_contains($get("/topic/$topicId")->headers['Content-Security-Policy'] ?? '', "frame-src 'self' https://docs.google.com"));
+$post('/admin/item/delete', ['csrf' => $token(), 'id' => (string) $gameId]);
+$check('deleted game does not play', $get("/game/$gameId")->status === 404);
+$other = (int) $db->value('SELECT MAX(id) FROM topics');
+$upload($sample, ['title' => 'א', 'topic' => (string) $topicId]);
+$upload($sample, ['title' => 'ב', 'topic' => (string) $other]);
+foreach ($db->all("SELECT id FROM items WHERE type = 'game' AND deleted_at IS NULL") as $row) {
+    $post('/admin/item/publish', ['csrf' => $token(), 'id' => (string) $row['id']]);
+}
+$modules = $get("/topic/$topicId")->body;
+$check('games in one group get module links to the live topics', str_contains($modules, 'class="modules"') && str_contains($modules, 'href="/topic/' . $other . '"'));
+$check('module bar lists the slides link', str_contains($modules, 'href="#decks"'));
 $session->data['auth']['seen'] = time() - 9 * 3600;
 $check('idle session expires', ($get('/admin')->headers['Location'] ?? '') === '/admin/login');
 

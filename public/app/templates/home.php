@@ -1,16 +1,17 @@
 <div class="hero">
   <?php if ($logo = logo_asset()): ?><img src="<?= e(asset($logo)) ?>" alt="סמל חט״ב סביון" width="170" height="150"><?php endif ?>
   <h1>מדעים סביון</h1>
+  <p>משחקים, מצגות וסיכומים ללמידה ולחזרה. בוחרים כיתה ונושא ומתחילים.</p>
 </div>
 <?php foreach ($grades as $grade): ?>
-<section>
+<section class="grade">
   <h2><?= e($grade['name']) ?></h2>
   <?php if ($grade['topics'] === []): ?>
     <p>עדיין אין כאן נושאים.</p>
   <?php else: ?>
     <ul class="tiles">
       <?php foreach ($grade['topics'] as $topic): ?>
-        <li><a class="tile" href="/topic/<?= (int) $topic['id'] ?>"><?= e($topic['name']) ?></a></li>
+        <li><a class="tile" href="/topic/<?= (int) $topic['id'] ?>"><span class="icon" aria-hidden="true">🔬</span><?= e($topic['name']) ?></a></li>
       <?php endforeach ?>
     </ul>
   <?php endif ?>
