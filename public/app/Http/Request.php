@@ -52,6 +52,31 @@ final class Request
         return is_string($value) ? $value : '';
     }
 
+    /**
+     * A posted list of records, such as blocks[0][text]. Keeps only string fields; anything else becomes ''.
+     * @param list<string> $fields
+     * @return list<array<string,string>>
+     */
+    public function records(string $name, array $fields, int $max = 500): array
+    {
+        $value = $this->post[$name] ?? [];
+        if (!is_array($value)) {
+            return [];
+        }
+        $records = [];
+        foreach (array_slice($value, 0, $max) as $row) {
+            if (!is_array($row)) {
+                continue;
+            }
+            $record = [];
+            foreach ($fields as $field) {
+                $record[$field] = is_string($row[$field] ?? null) ? $row[$field] : '';
+            }
+            $records[] = $record;
+        }
+        return $records;
+    }
+
     /** The uploaded file with this field name, or null when none was chosen. @return array<string,mixed>|null */
     public function file(string $name): ?array
     {

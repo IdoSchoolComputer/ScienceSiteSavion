@@ -2,6 +2,7 @@
 <h1>מה תרצו להוסיף?</h1>
 <ul class="tiles">
   <li><a class="tile" href="/admin/deck"><span class="icon" aria-hidden="true">📑</span>מצגת</a></li>
+  <li><a class="tile" href="/admin/summary"><span class="icon" aria-hidden="true">📝</span>סיכום</a></li>
   <li><a class="tile" href="/admin/game"><span class="icon" aria-hidden="true">🎮</span>משחק</a></li>
   <li><a class="tile" href="/admin/topic"><span class="icon" aria-hidden="true">🗂️</span>נושא חדש</a></li>
 </ul>

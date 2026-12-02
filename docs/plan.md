@@ -207,6 +207,17 @@ Paste box for game code; printable summaries; QR code per topic for the projecto
 
 At the owner's request, only a minimal working core was built first (2026-11-29). Continue from here.
 
+### Summaries and Gemini prompts, built on 2026-12-02 (137 automated checks; on branch `claude/awesome-carson-rialhe`)
+
+- **Admin "סיכום"** (`/admin/summary`): step 1 copies a Hebrew Gemini prompt filled with grade, topic, length and level (menus update it by themselves; a button without JavaScript). Step 2, "ייבוא חכם", takes Gemini's whole reply. Also "כתיבת סיכום בלי Gemini".
+- **Card editor**: title, abstract, topic, and one card per block (section, paragraph, bullet, term) with up/down/delete and "+ חלק/פסקה/נקודה/מושג"; Hebrew problems beside each card and at the top; a correction request to copy back to Gemini; chatbot text outside the markers shown apart; a "טקסט שלא זוהה" box that must be emptied before saving; a fact-check reminder; a live preview of what students see. Draft, publish, edit (same editor) and the same conflict warning as other items. Everything is plain form posts; Enter submits "בדיקה", never a card button.
+- **Students**: summaries listed on the topic page (title and abstract) and shown at `/summary/N`. All text escaped; Latin units and formulas isolated left-to-right (`text_with_ltr()`).
+- **Game prompt**: "אין לכם עדיין משחק? יוצרים אותו עם Gemini" on the game upload screen, filled with grade and topic.
+- `docs/gemini-formats.md` documents the format, what the reader tolerates and what it refuses to guess.
+- Checked in Chromium at iPhone size: copy button fills the clipboard, messy reply imports, problems show on the right card, published page renders `230 V`, `P = V · I`, `H₂O` correctly; no English text, no horizontal scroll, no script errors.
+- **Owner to do**: paste both copied prompts into real Gemini and send the replies (or problems) back, as the brief asks. Also check whether a teacher can get an `.html` file out of Gemini on a phone.
+- **Not built**: images inside summaries (needs uploads), the sample summary and sample game deletable in one click, search over summaries.
+
 ### Admin management, built on 2026-12-02 (97 automated checks; local only, not pushed or deployed)
 
 - **Content list** (`/admin`) grouped by grade and topic, including hidden items and empty topics, with per-item: edit, hide/show, duplicate (a draft copy), move up/down, preview (games), publish (drafts), remove (to the recycle bin). Admin nav: ראשי, כיתות ונושאים, סל המחזור, the student view.
@@ -259,11 +270,9 @@ Stage b leftovers
 - Deck title auto-fill; message for Drive PowerPoint links; remember last grade as well as topic.
 - Timed phone-size deck add and a visual phone and desktop walk-through (not done).
 
-Stage c (games done locally, see above; summaries not started)
-- Gemini game prompt (the copied prompt in the admin).
-- One sample game, deletable in one click.
-- Summaries: editor, Gemini prompt, import parser and tests, `docs/gemini-formats.md`.
+Stage c (games and summaries done locally, see above)
 - One sample game and sample summary, deletable in one click.
+- Owner's real-Gemini test of both prompts, then fixes.
 
 Stage d (not started)
 - Browser-side backup and restore with `node:test` tests (needs `restore_jobs` and `restore_rows` migration).

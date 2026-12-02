@@ -133,3 +133,35 @@ details.confirm p { margin: .25rem 0 .5rem; }
 .rename-row { display: flex; gap: .5rem; align-items: center; }
 .rename-row input, .rename-row select { flex: 1; }
 .rename-row button { margin: 0; flex: none; }
+
+/* Summaries */
+textarea { width: 100%; font: inherit; padding: .65rem; border: 1px solid #767676; border-radius: .6rem; background: #fff; color: inherit; resize: vertical; }
+textarea.prompt { font-size: .9rem; background: var(--bg); }
+.copy-status:empty { display: none; }
+.copy-status { color: var(--green); font-weight: 600; }
+.step { display: inline-grid; place-items: center; width: 2rem; height: 2rem; margin-inline-end: .4rem; border-radius: 50%; background: var(--yellow); border: 2px solid var(--brand); font-size: 1rem; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; }
+.default-submit { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; overflow: hidden; clip: rect(0 0 0 0); border: 0; }
+.summary-editor { position: relative; }
+.block-card { margin: .75rem 0; padding: .5rem .9rem .9rem; border: 1px solid var(--line); border-inline-start: .35rem solid var(--yellow); border-radius: .75rem; background: var(--card); }
+.block-card legend { padding: 0 .4rem; font-weight: 700; }
+.block-heading { border-inline-start-color: var(--brand); }
+.block-term { border-inline-start-color: var(--blue); }
+.has-problem { border-color: var(--danger) !important; background: #fffafa; }
+.problem { margin: .25rem 0; color: var(--danger); font-weight: 600; }
+.block-card .item-actions { margin-top: .6rem; }
+.add-row, .save-row { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.add-row button, .save-row button { margin: 0; }
+.save-row { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--line); }
+.summary.preview { padding: 1rem; border: 2px dashed var(--line); border-radius: var(--radius); background: var(--bg); }
+.summary h2 { margin: 1.5rem 0 .5rem; font-size: 1.3rem; }
+.summary .abstract { font-size: 1.1rem; color: var(--muted); }
+.summary-dl { display: grid; gap: .5rem; margin: .75rem 0; }
+.summary-dl div { padding: .6rem .8rem; background: var(--yellow-soft); border-radius: .6rem; }
+.summary-dl dt { font-weight: 700; }
+.summary-dl dd { margin: 0; }
+.summary-tile { align-items: flex-start; }
+.summary-tile > span { display: grid; gap: .2rem; }
+.summary-tile small { font-weight: 400; font-size: .95rem; color: var(--muted); }
+#summaries { margin-top: 2rem; }
+@media print { .top, .quick, .crumbs, .btn { display: none; } }

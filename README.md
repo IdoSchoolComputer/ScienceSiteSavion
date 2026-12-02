@@ -26,8 +26,8 @@ Full detail: `docs/plan.md`, section "Status".
 | Admin: add a deck (preview, draft or publish), add a topic, publish, remove | Built, live |
 | Admin: edit, hide, duplicate, reorder, recycle bin, edit-conflict warning, grades and topics manager | Built and tested locally, not yet deployed |
 | HTML games: upload, sandboxed player, inline on topic pages, shared progress, fullscreen | Built and tested locally, not yet deployed |
-| Gemini prompt for games ("העתקת הנחיה ל-Gemini") | Planned |
-| Summaries with Gemini import ("ייבוא חכם") | Planned |
+| Gemini prompts for summaries and games ("העתקת הנחיה ל-Gemini") | Built and tested locally, not yet tried in real Gemini |
+| Summaries with Gemini import ("ייבוא חכם"), card editor, student summary pages | Built and tested locally, not yet deployed |
 | Drag reorder, links and files, search, backup and restore, teacher guide | Planned |
 | GitHub Actions test and FTPS deploy workflows | Written; deploy not yet run (needs the FTP secrets) |
 
@@ -117,6 +117,7 @@ public/                 uploaded to htdocs/ on the host
   app/Content/          grades, topics, items; student pages read only visible content
   app/Slides/           Google Slides link parsing and embed URLs
   app/Games/            game upload checks
+  app/Summaries/        Gemini prompts and the summary reader (format: docs/gemini-formats.md)
   app/migrations/       numbered, additive, run automatically on the first request
   app/templates/        student, admin and error pages (Hebrew)
   assets/               css, js (topic.js: inline game frames; player.js: sandbox and storage shim), fonts, images

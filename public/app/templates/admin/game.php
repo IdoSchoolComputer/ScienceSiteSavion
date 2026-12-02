@@ -1,6 +1,31 @@
 <p><a href="/admin">חזרה לניהול</a></p>
 <h1>הוספת משחק</h1>
 <?php foreach ($errors as $error): ?><p class="error" role="alert"><?= e($error) ?></p><?php endforeach ?>
+
+<details class="card"<?= $errors === [] ? ' open' : '' ?>>
+  <summary>אין לכם עדיין משחק? יוצרים אותו עם Gemini</summary>
+  <form method="get" action="/admin/game" data-autosubmit>
+    <?php $topicSelect = $topicId; $topicId = $promptTopicId ?>
+    <label for="prompt_topic">נושא המשחק</label>
+    <select id="prompt_topic" name="prompt_topic">
+      <?php foreach ($grades as $grade): ?>
+        <optgroup label="<?= e($grade['name']) ?>">
+          <?php foreach ($grade['topics'] as $topic): ?>
+            <option value="<?= (int) $topic['id'] ?>"<?= (int) $topic['id'] === $topicId ? ' selected' : '' ?>><?= e($topic['name']) ?></option>
+          <?php endforeach ?>
+        </optgroup>
+      <?php endforeach ?>
+    </select>
+    <?php $topicId = $topicSelect ?>
+    <button type="submit" class="secondary small js-hide">עדכון ההנחיה</button>
+  </form>
+  <?php $promptId = 'game-prompt'; require __DIR__ . '/_prompt.php' ?>
+  <ol class="hint">
+    <li>מדביקים את ההנחיה ב-Gemini, מוסיפים את חומר השיעור ושולחים.</li>
+    <li>שומרים את הקובץ ש-Gemini מחזיר (game.html). אם קיבלתם קוד ולא קובץ: ב-Gemini בוחרים "ייצוא" או מבקשים "תן לי את זה כקובץ להורדה".</li>
+    <li>מעלים את הקובץ כאן למטה, פותחים "תצוגה מקדימה", משחקים קצת ובודקים שהעובדות נכונות.</li>
+  </ol>
+</details>
 <form method="post" action="/admin/game" enctype="multipart/form-data" class="card" novalidate>
   <?= $csrf ?>
   <label for="file">קובץ המשחק (HTML, עד 1MB)</label>
