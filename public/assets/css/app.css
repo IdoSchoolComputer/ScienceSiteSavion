@@ -194,3 +194,8 @@ textarea.prompt { font-size: .9rem; background: var(--bg); }
 .item-list a { display: grid; gap: .1rem; padding: .75rem 1rem; background: var(--card); border: 1px solid var(--line); border-radius: .75rem; color: var(--ink); text-decoration: none; }
 .item-list a:hover { background: var(--yellow-soft); }
 .item-list .type, .item-list small { color: var(--muted); font-size: .9rem; }
+
+/* Teacher guide */
+.guide details { margin-block: .6rem; padding: .25rem 1rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.guide summary { font-weight: 700; font-size: 1.1rem; }
+.guide li { margin-block: .35rem; }

@@ -30,7 +30,8 @@ Full detail: `docs/plan.md`, section "Status".
 | Summaries with Gemini import ("ייבוא חכם"), card editor, student summary pages | Built and tested locally, not yet deployed |
 | Admin "קישור או קובץ": https links, image and PDF uploads served through PHP | Built and tested locally, not yet deployed |
 | Student search, "נוספו לאחרונה", grade pages | Built and tested locally, not yet deployed |
-| Drag reorder, backup and restore, teacher guide | Planned |
+| Change password, Hebrew teacher guide in the admin | Built and tested locally, not yet deployed |
+| Drag reorder, backup and restore | Planned |
 | GitHub Actions test and FTPS deploy workflows | Written; deploy not yet run (needs the FTP secrets) |
 
 ## How teachers use Gemini (the design)

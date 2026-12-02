@@ -207,6 +207,13 @@ Paste box for game code; printable summaries; QR code per topic for the projecto
 
 At the owner's request, only a minimal working core was built first (2026-11-29). Continue from here.
 
+### Password change, teacher guide, PowerPoint links, built on 2026-12-02 (179 automated checks)
+
+- **"החלפת סיסמה"** (`/admin/password`, linked next to "יציאה"): needs the current password, rate-limited, min 8 characters; stores a new hash and a new session generation, so every other device is signed out while this one stays in. Tested with a second signed-in device.
+- **"מדריך למורים"** (`/admin/guide`, in the admin nav): short Hebrew sections for decks (sharing and the private-window check), summaries with Gemini, games with Gemini (sandbox limits), links and files, editing and the bin, grades and topics, working together, password and safety. Backup is not in it yet (not built).
+- **Deck form**: a PowerPoint link from Drive, or one opened in Slides without converting (`rtpof=true`), gets the "שמירה כ-Google Slides" advice instead of being saved.
+- **Test**: the visible text of 14 admin and student pages is scanned for English words (brand names allowed).
+
 ### Search, recently added, grade pages, built on 2026-12-02 (166 automated checks)
 
 - Home: search box in the hero and a "נוספו לאחרונה" list (6 newest published materials). Grade headings link to `/grade/N`, which lists the grade's topics; topic breadcrumbs link there too.
@@ -276,14 +283,14 @@ Changes agreed with the owner, which win over the earlier text of this plan:
 
 Stage a leftovers
 - (Done: official logo, browser icons and logo-based palette.)
-- Change-password screen; diagnostics page (PHP version, extensions, limits, InnoDB, writability, HTTPS detection).
+- (Done: change-password screen.) Diagnostics page (PHP version, extensions, limits, InnoDB, writability, HTTPS detection).
 - Separate rate-limit counter for previously trusted browsers, and the global limit (today: per IP only, so a shared school IP can delay teachers up to 5 minutes).
 - Custom Hebrew messages for any browser-default validation; `ErrorDocument` pages in `.htaccess`.
 
 Stage b leftovers
 - (Done 2026-12-02: edit, duplicate, hide/show, reorder with buttons, recycle bin, conflict warning, grades and topics manager.) Drag reorder still to do.
 - (Done: links, images and PDF uploads, grade page, recently added, search.) Deck viewer page.
-- Deck title auto-fill; message for Drive PowerPoint links; remember last grade as well as topic.
+- (Done: Drive PowerPoint message; last grade remembered.) Deck title auto-fill.
 - Timed phone-size deck add and a visual phone and desktop walk-through (not done).
 
 Stage c (games and summaries done locally, see above)
@@ -292,7 +299,7 @@ Stage c (games and summaries done locally, see above)
 
 Stage d (not started)
 - Browser-side backup and restore with `node:test` tests (needs `restore_jobs` and `restore_rows` migration).
-- Hebrew teacher guide inside the admin; README sections for backup/restore and the deploy workflow (the rest of the README is written); accessibility pass; check every screen for English and RTL.
+- (Done: Hebrew teacher guide; add backup to it once built.) README sections for backup/restore and the deploy workflow (the rest of the README is written); accessibility pass; check every screen for English and RTL.
 
 Stage e
 - `.github/workflows/test.yml` and `deploy.yml`, GitHub Secrets, push (ask first).

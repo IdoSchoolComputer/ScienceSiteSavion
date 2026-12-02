@@ -51,7 +51,10 @@
   </section>
 <?php endforeach ?>
 
-<form method="post" action="/admin/logout">
-  <?= $csrf ?>
-  <button type="submit" class="secondary">יציאה</button>
-</form>
+<div class="save-row">
+  <a class="btn ghost" href="/admin/password">החלפת סיסמה</a>
+  <form method="post" action="/admin/logout" class="inline">
+    <?= $csrf ?>
+    <button type="submit" class="secondary">יציאה</button>
+  </form>
+</div>

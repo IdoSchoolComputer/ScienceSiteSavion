@@ -174,6 +174,8 @@ final class App
                 '/admin/item' => $this->itemForm($request),
                 '/admin/summary' => $this->summaryForm($request),
                 '/admin/link' => $this->linkForm($request),
+                '/admin/password' => $this->passwordForm($request),
+                '/admin/guide' => $this->adminPage('admin/guide', ['title' => 'מדריך למורים']),
                 '/admin/structure' => $this->structurePage(),
                 '/admin/bin' => $this->adminPage('admin/bin', ['title' => 'סל המחזור', 'bin' => $this->content->recycleBin(), 'flash' => $this->flash()]),
                 default => $this->notFound(),
@@ -195,6 +197,8 @@ final class App
                 return $this->summaryForm($request);
             case '/admin/link':
                 return $this->linkForm($request);
+            case '/admin/password':
+                return $this->passwordForm($request);
             case '/admin/grade':
                 return $this->gradeForm($request);
             case '/admin/topic/edit':
@@ -601,6 +605,15 @@ final class App
         ]);
     }
 
+    /** A PowerPoint file in Drive, or one opened in the Slides editor without converting it ("rtpof=true"). */
+    private static function looksLikeOfficeFile(string $link): bool
+    {
+        $link = strtolower($link);
+        return str_contains($link, 'rtpof=true')
+            || (str_contains($link, 'drive.google.com/') && (str_contains($link, '/file/d/') || str_contains($link, 'open?id=')))
+            || preg_match('/\.pptx?(\?|$|#)/', $link) === 1;
+    }
+
     /** An https address without a user name or password, or null. */
     private static function httpsLink(string $url): ?string
     {
@@ -629,6 +642,25 @@ final class App
             $response->headers['Content-Security-Policy'] = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox";
         }
         return $response;
+    }
+
+    private function passwordForm(Request $request): Response
+    {
+        $error = null;
+        if ($request->isPost()) {
+            $error = $this->auth->changePassword(
+                $request->input('current'),
+                $request->input('password'),
+                $request->input('confirm'),
+                $request->ip()
+            );
+            if ($error === null) {
+                $this->csrf->rotate();
+                $this->session->set('flash', ['הסיסמה הוחלפה. כל מי שהיה מחובר במכשיר אחר צריך להיכנס מחדש עם הסיסמה החדשה.']);
+                return Response::redirect('/admin');
+            }
+        }
+        return $this->adminPage('admin/password', ['title' => 'החלפת סיסמה', 'error' => $error]);
     }
 
     private function structurePage(array $errors = []): Response
@@ -718,7 +750,12 @@ final class App
         if ($request->isPost()) {
             $deck = SlidesLink::parse($link);
             if ($deck === null) {
-                $errors[] = 'זה לא קישור למצגת של Google. פתחו את המצגת, העתיקו את הקישור והדביקו כאן.';
+                $errors[] = self::looksLikeOfficeFile($link)
+                    ? 'זה קישור לקובץ PowerPoint ב-Drive, ואותו אי אפשר להציג באתר. פתחו אותו, בחרו "קובץ" ← "שמירה כ-Google Slides", והדביקו את הקישור של המצגת החדשה.'
+                    : 'זה לא קישור למצגת של Google. פתחו את המצגת, העתיקו את הקישור והדביקו כאן.';
+            } elseif (self::looksLikeOfficeFile($link)) {
+                $errors[] = 'זו מצגת PowerPoint שנפתחה ב-Google, ולרוב התלמידים לא יוכלו לראות אותה באתר. בחרו בה "קובץ" ← "שמירה כ-Google Slides", והדביקו את הקישור של המצגת החדשה.';
+                $deck = null;
             }
             if ($title === '' || mb_strlen($title) > 200) {
                 $errors[] = 'כתבו כותרת של עד 200 תווים.';

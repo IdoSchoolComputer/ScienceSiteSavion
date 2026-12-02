@@ -304,6 +304,33 @@ $check('grade page lists its topics', str_contains($get("/grade/$gradeId")->body
 $check('topic breadcrumb links to its grade', str_contains($get("/topic/$topicId")->body, 'href="/grade/' . $gradeId . '"'));
 $check('unknown grade is not found', $get('/grade/999999')->status === 404);
 
+// --- PowerPoint links, teacher guide, password change
+$deckPost = static fn (string $link) => $post('/admin/deck', ['csrf' => $token(), 'link' => $link, 'title' => 'x', 'topic' => (string) $topicId, 'action' => 'publish']);
+$decksBefore = (int) $db->value("SELECT COUNT(*) FROM items WHERE type = 'deck'");
+$check('a PowerPoint file in Drive gets the "save as Google Slides" advice', str_contains($deckPost('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view?usp=sharing')->body, 'שמירה כ-Google Slides'));
+$check('a PowerPoint opened in Slides is not saved', str_contains($deckPost("$base/d/$id/edit?usp=sharing&ouid=1&rtpof=true&sd=true")->body, 'שמירה כ-Google Slides')
+    && (int) $db->value("SELECT COUNT(*) FROM items WHERE type = 'deck'") === $decksBefore);
+$guide = $get('/admin/guide');
+$check('teacher guide opens and covers Gemini', $guide->status === 200 && str_contains($guide->body, 'העתקת הנחיה ל-Gemini') && str_contains($guide->body, 'ייבוא חכם'));
+$check('password form opens', $get('/admin/password')->status === 200);
+$other = new ArraySession();
+$otherApp = new App($config, $db, $other);
+$otherApp->handle(new Request('GET', '/admin/login', server: ['REMOTE_ADDR' => '10.0.0.2']));
+$otherApp->handle(new Request('POST', '/admin/login', post: ['csrf' => (string) $other->get('csrf'), 'password' => $password], server: ['REMOTE_ADDR' => '10.0.0.2']));
+$check('a second device is signed in', $otherApp->handle(new Request('GET', '/admin', server: ['REMOTE_ADDR' => '10.0.0.2']))->status === 200);
+$newPassword = $password . '-new';
+$check('password change without CSRF fails', $post('/admin/password', ['csrf' => 'bad', 'current' => $password, 'password' => $newPassword, 'confirm' => $newPassword])->status === 403);
+$wrong = $post('/admin/password', ['csrf' => $token(), 'current' => 'wrong-password', 'password' => $newPassword, 'confirm' => $newPassword]);
+$check('password change needs the current password', str_contains($wrong->body, 'הסיסמה הנוכחית שגויה') && password_verify($password, (string) $db->value("SELECT value FROM settings WHERE name = 'password_hash'")));
+$check('new passwords must match', str_contains($post('/admin/password', ['csrf' => $token(), 'current' => $password, 'password' => $newPassword, 'confirm' => 'other-123456'])->body, 'אינן זהות'));
+$check('new password must be long enough', str_contains($post('/admin/password', ['csrf' => $token(), 'current' => $password, 'password' => 'short', 'confirm' => 'short'])->body, 'לפחות 8'));
+$post('/admin/password', ['csrf' => $token(), 'current' => $password, 'password' => $newPassword, 'confirm' => $newPassword]);
+$newHash = (string) $db->value("SELECT value FROM settings WHERE name = 'password_hash'");
+$check('password is changed and stored as a hash', password_verify($newPassword, $newHash) && !str_contains($newHash, $newPassword));
+$check('this device stays signed in', $get('/admin')->status === 200);
+$check('other devices are signed out', ($otherApp->handle(new Request('GET', '/admin', server: ['REMOTE_ADDR' => '10.0.0.2']))->headers['Location'] ?? '') === '/admin/login');
+$password = $newPassword;
+
 // --- Editing, ordering, hiding, recycle bin, grades and topics
 $deckId = (int) $db->value("SELECT MIN(id) FROM items WHERE type = 'deck' AND deleted_at IS NULL");
 $deckRow = static fn (): array => $db->one('SELECT * FROM items WHERE id = ?', [$deckId]);
@@ -373,7 +400,18 @@ $post('/admin/grade/up', ['csrf' => $token(), 'id' => (string) $newGrade]);
 $check('grades can be reordered', $gradeOrder()[1] === $newGrade);
 $check('structure actions need CSRF', $post('/admin/grade/delete', ['csrf' => 'bad', 'id' => (string) $newGrade])->status === 403);
 $check('unknown actions are not found', $post('/admin/grade/publish', ['csrf' => $token(), 'id' => (string) $newGrade])->status === 404);
-$check('admin pages have no stray English words', preg_match('/>[^<]*\b(?:Edit|Delete|Save|Cancel|Restore|Hide|Show|Move|Error)\b/', $get('/admin')->body . $get('/admin/structure')->body . $get('/admin/bin')->body) === 0);
+$check('admin pages have no stray English words', preg_match('/>[^<]*\b(?:Edit|Delete|Save|Cancel|Restore|Hide|Show|Move|Error)\b/', implode('', array_map(static fn (string $path): string => $get($path)->body, ['/admin', '/admin/structure', '/admin/bin', '/admin/guide', '/admin/password', '/admin/link', '/admin/summary', '/admin/game', '/admin/deck', '/admin/topic']))) === 0);
+$visible = static fn (string $html): string => html_entity_decode(preg_replace('/\s+/', ' ', strip_tags((string) preg_replace('#<(script|style|textarea)\b.*?</\1>#s', '', $html))), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+$englishWords = [];
+foreach (['/admin', '/admin/structure', '/admin/bin', '/admin/guide', '/admin/password', '/admin/link', '/admin/summary', '/admin/game', '/admin/deck', '/admin/topic', '/', "/topic/$topicId", '/search?q=x', '/nope'] as $path) {
+    [$pathOnly, $q] = array_pad(explode('?q=', $path), 2, null);
+    $html = $q === null ? $get($pathOnly)->body : $search($q);
+    preg_match_all('/\b[A-Za-z]{3,}\b/', $visible($html), $found);
+    foreach (array_diff($found[0], ['Google', 'Gemini', 'HTML', 'JPG', 'PNG', 'WEBP', 'GIF', 'PDF', 'MB', 'https', 'scouts', 'Slides', 'PowerPoint', 'Drive', 'PhET', 'html', 'game', /* the hostile topic name added above */ 'script']) as $word) {
+        $englishWords[$path . ': ' . $word] = true;
+    }
+}
+$check('no English words in visible text of admin and student pages' . ($englishWords === [] ? '' : ' (' . implode(', ', array_keys($englishWords)) . ')'), $englishWords === []);
 
 $session->data['auth']['seen'] = time() - 9 * 3600;
 $check('idle session expires', ($get('/admin')->headers['Location'] ?? '') === '/admin/login');
