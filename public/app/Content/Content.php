@@ -137,19 +137,247 @@ final class Content
         });
     }
 
-    /** @return list<array<string,mixed>> items that are not in the recycle bin */
+    /**
+     * Everything a teacher manages, including hidden things but not the recycle bin:
+     * grades, each with its topics, each with its items.
+     * @return list<array<string,mixed>>
+     */
+    public function adminTree(): array
+    {
+        $grades = $this->db->all('SELECT id, name, hidden FROM grades WHERE deleted_at IS NULL ORDER BY position, id');
+        $topics = $this->db->all('SELECT id, grade_id, name, hidden FROM topics WHERE deleted_at IS NULL ORDER BY position, id');
+        $items = $this->db->all(
+            'SELECT id, topic_id, type, title, status, hidden FROM items WHERE deleted_at IS NULL ORDER BY position, id'
+        );
+        foreach ($topics as &$topic) {
+            $topic['items'] = array_values(array_filter($items, static fn (array $i): bool => $i['topic_id'] === $topic['id']));
+        }
+        unset($topic);
+        foreach ($grades as &$grade) {
+            $grade['topics'] = array_values(array_filter($topics, static fn (array $t): bool => $t['grade_id'] === $grade['id']));
+        }
+        return $grades;
+    }
+
+    /** @return list<array<string,mixed>> items that are not in the recycle bin, in site order */
     public function adminItems(): array
     {
         return $this->db->all(
-            'SELECT i.id, i.type, i.title, i.status, t.name AS topic_name, g.name AS grade_name
-             FROM ' . self::JOINED . ' WHERE i.deleted_at IS NULL
+            'SELECT i.id, i.type, i.title, i.status, i.hidden, t.name AS topic_name, g.name AS grade_name
+             FROM ' . self::JOINED . ' WHERE i.deleted_at IS NULL AND t.deleted_at IS NULL AND g.deleted_at IS NULL
              ORDER BY g.position, g.id, t.position, t.id, i.position, i.id'
         );
     }
 
+    /** One item for editing (not in the recycle bin), with its stored data decoded. @return array<string,mixed>|null */
+    public function adminItem(int $id): ?array
+    {
+        $row = $this->db->one(
+            'SELECT id, topic_id, type, title, data, status, hidden, version, updated_at FROM items WHERE id = ? AND deleted_at IS NULL',
+            [$id]
+        );
+        if ($row === null) {
+            return null;
+        }
+        $row['data'] = json_decode((string) $row['data'], true) ?: [];
+        if ($row['type'] === 'deck') {
+            $row['deck'] = SlidesLink::fromStored((string) ($row['data']['slides_id'] ?? ''), (bool) ($row['data']['published'] ?? false));
+        }
+        return $row;
+    }
+
+    /** The grade a topic belongs to, or 0. */
+    public function gradeOfTopic(int $topicId): int
+    {
+        return (int) $this->db->value('SELECT grade_id FROM topics WHERE id = ?', [$topicId]);
+    }
+
+    /**
+     * Saves an edit, but only over the version the teacher started from. Everyone shares one login,
+     * so a false result means another teacher saved in between and the caller must ask first.
+     * @param array<string,mixed> $changes title, topic_id, and data (merged into the stored data)
+     */
+    public function updateItem(int $id, int $expectedVersion, array $changes): bool
+    {
+        return (bool) $this->db->transaction(function () use ($id, $expectedVersion, $changes): bool {
+            $item = $this->db->one('SELECT topic_id, data, version FROM items WHERE id = ? AND deleted_at IS NULL FOR UPDATE', [$id]);
+            if ($item === null || (int) $item['version'] !== $expectedVersion) {
+                return false;
+            }
+            $topicId = (int) $changes['topic_id'];
+            $data = array_merge(json_decode((string) $item['data'], true) ?: [], $changes['data'] ?? []);
+            $position = $topicId === (int) $item['topic_id']
+                ? null
+                : (int) $this->db->value('SELECT COALESCE(MAX(position), 0) + 1 FROM items WHERE topic_id = ?', [$topicId]);
+            $this->db->run(
+                'UPDATE items SET title = ?, topic_id = ?, data = ?, position = COALESCE(?, position),
+                 updated_at = NOW(), version = version + 1 WHERE id = ?',
+                [(string) $changes['title'], $topicId, json_encode($data, JSON_THROW_ON_ERROR), $position, $id]
+            );
+            return true;
+        });
+    }
+
+    /** A copy saved as a draft at the end of the same topic. Games share the stored source. */
+    public function duplicate(int $id): ?int
+    {
+        return $this->db->transaction(function () use ($id): ?int {
+            $item = $this->db->one('SELECT topic_id, type, title, description, data FROM items WHERE id = ? AND deleted_at IS NULL', [$id]);
+            if ($item === null) {
+                return null;
+            }
+            $title = mb_substr($item['title'] . ' (עותק)', 0, 200);
+            $position = (int) $this->db->value('SELECT COALESCE(MAX(position), 0) + 1 FROM items WHERE topic_id = ?', [$item['topic_id']]);
+            $this->db->run(
+                "INSERT INTO items (topic_id, type, title, description, data, status, position, created_at, updated_at)
+                 VALUES (?, ?, ?, ?, ?, 'draft', ?, NOW(), NOW())",
+                [$item['topic_id'], $item['type'], $title, $item['description'], $item['data'], $position]
+            );
+            return $this->db->lastId();
+        });
+    }
+
+    /** @return array{grades:list<array<string,mixed>>,topics:list<array<string,mixed>>,items:list<array<string,mixed>>} */
+    public function recycleBin(): array
+    {
+        return [
+            'grades' => $this->db->all('SELECT id, name, deleted_at FROM grades WHERE deleted_at IS NOT NULL ORDER BY deleted_at DESC'),
+            'topics' => $this->db->all(
+                'SELECT t.id, t.name, t.deleted_at, g.name AS grade_name, g.deleted_at IS NOT NULL AS parent_deleted
+                 FROM topics t JOIN grades g ON g.id = t.grade_id WHERE t.deleted_at IS NOT NULL ORDER BY t.deleted_at DESC'
+            ),
+            'items' => $this->db->all(
+                'SELECT i.id, i.type, i.title, i.deleted_at, t.name AS topic_name, g.name AS grade_name,
+                 (t.deleted_at IS NOT NULL OR g.deleted_at IS NOT NULL) AS parent_deleted
+                 FROM ' . self::JOINED . ' WHERE i.deleted_at IS NOT NULL ORDER BY i.deleted_at DESC'
+            ),
+        ];
+    }
+
+    /** @return list<array<string,mixed>> grades that are not in the recycle bin, including hidden ones */
+    public function adminGrades(): array
+    {
+        return $this->db->all('SELECT id, name, hidden FROM grades WHERE deleted_at IS NULL ORDER BY position, id');
+    }
+
+    public function addGrade(string $name): int
+    {
+        $position = (int) $this->db->value('SELECT COALESCE(MAX(position), 0) + 1 FROM grades');
+        $this->db->run('INSERT INTO grades (name, position) VALUES (?, ?)', [$name, $position]);
+        return $this->db->lastId();
+    }
+
+    public function renameGrade(int $id, string $name): void
+    {
+        $this->db->run('UPDATE grades SET name = ?, version = version + 1 WHERE id = ? AND deleted_at IS NULL', [$name, $id]);
+    }
+
+    /** Renames a topic and, if the grade changed, moves it to the end of the new grade. */
+    public function updateTopic(int $id, int $gradeId, string $name): void
+    {
+        $this->db->transaction(function () use ($id, $gradeId, $name): void {
+            if ($this->gradeOfTopic($id) !== $gradeId) {
+                $position = (int) $this->db->value('SELECT COALESCE(MAX(position), 0) + 1 FROM topics WHERE grade_id = ?', [$gradeId]);
+                $this->db->run('UPDATE topics SET grade_id = ?, position = ? WHERE id = ?', [$gradeId, $position, $id]);
+            }
+            $this->db->run('UPDATE topics SET name = ?, version = version + 1 WHERE id = ? AND deleted_at IS NULL', [$name, $id]);
+        });
+    }
+
+    /** @param 'grades'|'topics'|'items' $table */
+    public function setHidden(string $table, int $id, bool $hidden): void
+    {
+        $this->db->run(
+            'UPDATE ' . self::table($table) . ' SET hidden = ?, version = version + 1 WHERE id = ? AND deleted_at IS NULL',
+            [$hidden ? 1 : 0, $id]
+        );
+    }
+
+    /**
+     * Soft delete into the recycle bin. Children stay as they are, so restoring a topic brings its items back.
+     * @param 'grades'|'topics'|'items' $table
+     */
+    public function remove(string $table, int $id): void
+    {
+        $this->db->run(
+            'UPDATE ' . self::table($table) . ' SET deleted_at = NOW(), version = version + 1 WHERE id = ? AND deleted_at IS NULL',
+            [$id]
+        );
+    }
+
+    /** Takes something out of the recycle bin, at the end of its list. @param 'grades'|'topics'|'items' $table */
+    public function restore(string $table, int $id): void
+    {
+        $table = self::table($table);
+        $this->db->transaction(function () use ($table, $id): void {
+            $scope = self::scope($table);
+            $where = $scope === null ? '' : " WHERE $scope = (SELECT $scope FROM (SELECT $scope FROM $table WHERE id = ?) AS s)";
+            $position = (int) $this->db->value(
+                "SELECT COALESCE(MAX(position), 0) + 1 FROM $table" . $where,
+                $scope === null ? [] : [$id]
+            );
+            $this->db->run(
+                "UPDATE $table SET deleted_at = NULL, position = ?, version = version + 1 WHERE id = ? AND deleted_at IS NOT NULL",
+                [$position, $id]
+            );
+        });
+    }
+
+    /**
+     * Swaps a grade, topic or item with its neighbour among its siblings (items within a topic,
+     * topics within a grade). Positions are renumbered, so old duplicates cannot get stuck.
+     * @param 'grades'|'topics'|'items' $table
+     */
+    public function move(string $table, int $id, int $direction): void
+    {
+        $table = self::table($table);
+        $this->db->transaction(function () use ($table, $id, $direction): void {
+            $scope = self::scope($table);
+            $params = [];
+            $where = 'deleted_at IS NULL';
+            if ($scope !== null) {
+                $parent = $this->db->value("SELECT $scope FROM $table WHERE id = ?", [$id]);
+                if ($parent === null) {
+                    return;
+                }
+                $where .= " AND $scope = ?";
+                $params[] = $parent;
+            }
+            $ids = array_map(
+                static fn (array $row): int => (int) $row['id'],
+                $this->db->all("SELECT id FROM $table WHERE $where ORDER BY position, id FOR UPDATE", $params)
+            );
+            $index = array_search($id, $ids, true);
+            $target = $index === false ? -1 : $index + ($direction < 0 ? -1 : 1);
+            if ($target < 0 || $target >= count($ids)) {
+                return;
+            }
+            [$ids[$index], $ids[$target]] = [$ids[$target], $ids[$index]];
+            foreach ($ids as $position => $rowId) {
+                $this->db->run("UPDATE $table SET position = ? WHERE id = ?", [$position + 1, $rowId]);
+            }
+        });
+    }
+
+    private static function table(string $table): string
+    {
+        if (!in_array($table, ['grades', 'topics', 'items'], true)) {
+            throw new \InvalidArgumentException('Unknown table');
+        }
+        return $table;
+    }
+
+    private static function scope(string $table): ?string
+    {
+        return ['grades' => null, 'topics' => 'grade_id', 'items' => 'topic_id'][$table];
+    }
+
     public function topicExists(int $id): bool
     {
-        return $this->db->one('SELECT id FROM topics WHERE id = ? AND deleted_at IS NULL', [$id]) !== null;
+        return $this->db->one(
+            'SELECT t.id FROM topics t JOIN grades g ON g.id = t.grade_id WHERE t.id = ? AND t.deleted_at IS NULL AND g.deleted_at IS NULL',
+            [$id]
+        ) !== null;
     }
 
     public function gradeExists(int $id): bool
@@ -182,12 +410,6 @@ final class Content
              updated_at = NOW(), version = version + 1 WHERE id = ? AND deleted_at IS NULL",
             [$itemId]
         );
-    }
-
-    /** Soft delete: the row stays so that a recycle bin can restore it. */
-    public function delete(int $itemId): void
-    {
-        $this->db->run('UPDATE items SET deleted_at = NOW(), version = version + 1 WHERE id = ?', [$itemId]);
     }
 
     public function addTopic(int $gradeId, string $name): int

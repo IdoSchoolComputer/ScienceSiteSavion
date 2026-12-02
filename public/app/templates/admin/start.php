@@ -1,35 +1,51 @@
-<?php foreach ($flash as $message): ?><p class="note" role="status"><?= e($message) ?></p><?php endforeach ?>
+<?php $active = 'start'; require __DIR__ . '/_nav.php' ?>
 <h1>מה תרצו להוסיף?</h1>
 <ul class="tiles">
-  <li><a class="tile" href="/admin/deck">מצגת</a></li>
-  <li><a class="tile" href="/admin/game">משחק</a></li>
-  <li><a class="tile" href="/admin/topic">נושא חדש</a></li>
+  <li><a class="tile" href="/admin/deck"><span class="icon" aria-hidden="true">📑</span>מצגת</a></li>
+  <li><a class="tile" href="/admin/game"><span class="icon" aria-hidden="true">🎮</span>משחק</a></li>
+  <li><a class="tile" href="/admin/topic"><span class="icon" aria-hidden="true">🗂️</span>נושא חדש</a></li>
 </ul>
 
 <h2>התוכן באתר</h2>
-<?php foreach ($items as $item): ?>
-  <article class="card row">
-    <div>
-      <strong><?= $item['type'] === 'game' ? '🎮 ' : '📑 ' ?><?= e($item['title']) ?></strong><br>
-      <small><?= e($item['grade_name']) ?> · <?= e($item['topic_name']) ?><?= $item['status'] === 'draft' ? ' · טיוטה' : '' ?></small>
-    </div>
-    <?php if ($item['type'] === 'game'): ?>
-      <a class="btn ghost" href="/game/<?= (int) $item['id'] ?>" target="_blank" rel="noopener">תצוגה מקדימה</a>
-    <?php endif ?>
-    <?php if ($item['status'] === 'draft'): ?>
-      <form method="post" action="/admin/item/publish">
-        <?= $csrf ?><input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
-        <button type="submit">פרסום</button>
-      </form>
-    <?php endif ?>
-    <details>
-      <summary>הסרה</summary>
-      <form method="post" action="/admin/item/delete">
-        <?= $csrf ?><input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
-        <button type="submit" class="danger">כן, להסיר מהאתר</button>
-      </form>
-    </details>
-  </article>
+<p class="hint">החצים משנים את הסדר שבו התלמידים רואים את החומרים בנושא. "הסתרה" מעלימה מהתלמידים בלי למחוק.</p>
+<?php $types = ['deck' => '📑 מצגת', 'game' => '🎮 משחק', 'summary' => '📝 סיכום', 'link' => '🔗 קישור', 'file' => '📎 קובץ'] ?>
+<?php foreach ($tree as $grade): ?>
+  <section class="admin-grade">
+    <h3><?= e($grade['name']) ?><?= $grade['hidden'] ? ' <span class="tag">מוסתרת</span>' : '' ?></h3>
+    <?php foreach ($grade['topics'] as $topic): ?>
+      <div class="admin-topic">
+        <h4><?= e($topic['name']) ?><?= $topic['hidden'] ? ' <span class="tag">מוסתר</span>' : '' ?></h4>
+        <?php if ($topic['items'] === []): ?><p class="hint">אין עדיין חומרים בנושא הזה.</p><?php endif ?>
+        <?php $count = count($topic['items']) ?>
+        <?php foreach ($topic['items'] as $index => $item): ?>
+          <?php $kind = 'item'; $id = (int) $item['id'] ?>
+          <article class="card item-row" id="item-<?= $id ?>">
+            <div class="item-info">
+              <strong><?= e($item['title']) ?></strong>
+              <small><?= e($types[$item['type']] ?? '') ?>
+                <?php if ($item['status'] === 'draft'): ?><span class="tag">טיוטה</span><?php endif ?>
+                <?php if ($item['hidden']): ?><span class="tag">מוסתר</span><?php endif ?>
+              </small>
+            </div>
+            <div class="item-actions">
+              <?php if ($index > 0): ?><?php $action = 'up'; $label = '▲'; $aria = 'הזזה למעלה: ' . $item['title']; $class = 'secondary'; require __DIR__ . '/_action.php' ?><?php endif ?>
+              <?php if ($index < $count - 1): ?><?php $action = 'down'; $label = '▼'; $aria = 'הזזה למטה: ' . $item['title']; $class = 'secondary'; require __DIR__ . '/_action.php' ?><?php endif ?>
+              <?php unset($aria) ?>
+              <a class="btn ghost small" href="/admin/item?id=<?= $id ?>">עריכה</a>
+              <?php if ($item['type'] === 'game'): ?><a class="btn ghost small" href="/game/<?= $id ?>" target="_blank" rel="noopener">תצוגה מקדימה</a><?php endif ?>
+              <?php if ($item['status'] === 'draft'): ?><?php $action = 'publish'; $label = 'פרסום'; unset($class); require __DIR__ . '/_action.php' ?><?php endif ?>
+              <?php $action = $item['hidden'] ? 'show' : 'hide'; $label = $item['hidden'] ? 'הצגה' : 'הסתרה'; $class = 'secondary'; require __DIR__ . '/_action.php' ?>
+              <?php $action = 'duplicate'; $label = 'שכפול'; require __DIR__ . '/_action.php' ?>
+              <details class="confirm">
+                <summary>הסרה</summary>
+                <?php $action = 'delete'; $label = 'כן, להעביר לסל המחזור'; $class = 'danger'; require __DIR__ . '/_action.php' ?>
+              </details>
+            </div>
+          </article>
+        <?php endforeach ?>
+      </div>
+    <?php endforeach ?>
+  </section>
 <?php endforeach ?>
 
 <form method="post" action="/admin/logout">

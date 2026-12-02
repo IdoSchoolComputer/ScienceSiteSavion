@@ -105,3 +105,31 @@ summary { cursor: pointer; padding: .5rem; }
 .no-scroll { overflow: hidden; }
 .game.fill-window { position: fixed; inset: 0; z-index: 50; width: 100%; height: 100% !important; max-height: none; border: 0; border-radius: 0; }
 .fill-close { position: fixed; top: .6rem; inset-inline-start: .6rem; z-index: 60; box-shadow: 0 .2rem .8rem rgb(0 0 0 / .4); background: var(--yellow); color: var(--ink); border-color: var(--ink); }
+
+/* Admin lists and managers */
+.admin-nav { display: flex; flex-wrap: wrap; gap: .25rem .5rem; margin-bottom: 1rem; }
+.admin-nav a { padding: .4rem .9rem; border-radius: 2rem; font-weight: 600; color: var(--brand); text-decoration: none; background: var(--card); border: 1px solid var(--line); }
+.admin-nav a:hover { background: var(--yellow-soft); }
+.admin-nav a[aria-current="page"] { background: var(--yellow); border-color: var(--brand); }
+.hint { color: var(--muted); }
+.tag { display: inline-block; margin-inline-start: .35rem; padding: 0 .55rem; border-radius: 1rem; background: var(--yellow-soft); border: 1px solid var(--line); color: var(--ink); font-size: .85rem; font-weight: 600; }
+.warn { display: block; color: var(--danger); }
+.admin-grade > h3 { margin-top: 2rem; font-size: 1.35rem; }
+.admin-topic { margin-block: .75rem 1.25rem; padding-inline-start: .75rem; border-inline-start: .3rem solid var(--yellow); }
+.admin-topic h4 { margin: .25rem 0; font-size: 1.1rem; }
+.item-row { display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: space-between; margin-block: .5rem; padding: .75rem; scroll-margin-top: 1rem; }
+.item-row:target { outline: 3px solid var(--yellow); }
+.item-info { display: grid; gap: .15rem; min-width: 0; flex: 1 1 14rem; }
+.item-info strong { overflow-wrap: anywhere; }
+.item-info small { color: var(--muted); }
+.item-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+form.inline { display: inline; margin: 0; }
+form.inline button, .item-actions button { margin-block-start: 0; }
+.btn.small, button.small { padding: .4rem .85rem; font-size: .95rem; min-height: 2.6rem; }
+details.confirm { display: inline-block; }
+details.confirm summary { display: inline-block; padding: .4rem .85rem; min-height: 2.6rem; border: 2px solid var(--danger); border-radius: 2rem; color: var(--danger); font-weight: 600; }
+details.confirm[open] { display: block; width: 100%; padding: .5rem; background: #fdecec; border-radius: .6rem; }
+details.confirm p { margin: .25rem 0 .5rem; }
+.rename-row { display: flex; gap: .5rem; align-items: center; }
+.rename-row input, .rename-row select { flex: 1; }
+.rename-row button { margin: 0; flex: none; }

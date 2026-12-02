@@ -24,10 +24,11 @@ Full detail: `docs/plan.md`, section "Status".
 | Setup, shared-password login, CSRF, rate limit, sessions, security headers | Built, tested, live |
 | Student home and topic pages, embedded Google Slides, the four seed decks | Built, live |
 | Admin: add a deck (preview, draft or publish), add a topic, publish, remove | Built, live |
+| Admin: edit, hide, duplicate, reorder, recycle bin, edit-conflict warning, grades and topics manager | Built and tested locally, not yet deployed |
 | HTML games: upload, sandboxed player, inline on topic pages, shared progress, fullscreen | Built and tested locally, not yet deployed |
 | Gemini prompt for games ("העתקת הנחיה ל-Gemini") | Planned |
 | Summaries with Gemini import ("ייבוא חכם") | Planned |
-| Edit, reorder, recycle bin, links and files, search, backup and restore, teacher guide | Planned |
+| Drag reorder, links and files, search, backup and restore, teacher guide | Planned |
 | GitHub Actions test and FTPS deploy workflows | Planned (deploys are by hand today) |
 
 ## How teachers use Gemini (the design)

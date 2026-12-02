@@ -207,6 +207,16 @@ Paste box for game code; printable summaries; QR code per topic for the projecto
 
 At the owner's request, only a minimal working core was built first (2026-11-29). Continue from here.
 
+### Admin management, built on 2026-12-02 (97 automated checks; local only, not pushed or deployed)
+
+- **Content list** (`/admin`) grouped by grade and topic, including hidden items and empty topics, with per-item: edit, hide/show, duplicate (a draft copy), move up/down, preview (games), publish (drafts), remove (to the recycle bin). Admin nav: ראשי, כיתות ונושאים, סל המחזור, the student view.
+- **Edit** (`/admin/item?id=N`): title, topic (moving to another topic puts it last there), deck link, game progress group. Saves only over the version the teacher opened; otherwise a Hebrew conflict screen shows the saved title and offers "שמירה בכל זאת" or discarding. This fixes the known data issue: the body-systems deck can now be moved to its topic from the admin.
+- **Grades and topics** (`/admin/structure`): add a grade; rename; move a topic to another grade; reorder, hide, remove. Removing a grade or topic takes its contents with it; restoring brings them back.
+- **Recycle bin** (`/admin/bin`): removed grades, topics and items with Hebrew dates and restore; warns when the parent is also in the bin. There is no permanent delete.
+- New topic form remembers the grade of the last topic used. Admin topic pickers include hidden topics (marked "מוסתר").
+- All new actions go through the admin router (login + CSRF), tested both ways. Checked in Chromium at iPhone size: no English text, no horizontal scroll; conflict flow tried with two tabs.
+- **Not built:** drag-to-reorder (buttons only), conflict detection for grade/topic renames (items only), replacing a game's file in place (upload again instead).
+
 ### Docs, 2026-12-02 (on GitHub `main`, commits f2f0c48 and a63982f)
 
 - `README.md` rewritten for the owner and for AI coding agents: what AI is used for (Claude Code to build; Gemini for teachers by copy and paste, no AI API in the site), a status table, the Gemini flow and summary format, why AI-made games are sandboxed, files to read first, agent rules and habits, a code map, and local run commands for systems other than Windows (those commands were not run). Deploy, error log, password reset and backup sections unchanged.
@@ -224,7 +234,7 @@ Changes agreed with the owner, which win over the earlier text of this plan:
 - **Progress** is kept per group in the student's browser (`savion:group:<name>` or `savion:game:<id>`); the game sees a replacement `localStorage`/`sessionStorage`, and `alert()` shows an in-game message. Checked in a browser: points set in module 1 appeared in module 2.
 - `tools/adapt-games.php` makes the adapted copies from `FinalGames/` into `reference/games/` (both Git-ignored).
 - **Still to verify**: progress backup download inside the sandbox, the in-game `alert` message, real fullscreen with a genuine click, phone width, and the same on the live host (including the live host's upload limits: upload module 1, 453 KB, first).
-- **Known data issue**: the seed files the body-systems deck under "חזרה וסיכום", so the topic "מערכות בגוף ומאזן מים" has no slides. There is no move/edit feature yet.
+- **Known data issue**: the seed files the body-systems deck under "חזרה וסיכום", so the topic "מערכות בגוף ומאזן מים" has no slides. It can now be moved with "עריכה" in the admin (a teacher or the owner does it on the live site).
 - **Looks**: new stylesheet (gradient hero, topic tiles with icons, breadcrumbs, rounded cards, phone layout). The home page does not show the decks; the 2x2 deck grid was written, then dropped by the owner ("nvm"; it is in `git stash`).
 
 ### Built and tested locally (39 automated checks, plus an HTTP smoke test)
@@ -244,8 +254,7 @@ Stage a leftovers
 - Custom Hebrew messages for any browser-default validation; `ErrorDocument` pages in `.htaccess`.
 
 Stage b leftovers
-- Edit, duplicate, hide/show, reorder (buttons and drag), recycle bin with restore, edit conflict warning (`version` columns exist).
-- Rename, reorder, hide and delete grades and topics; add a grade.
+- (Done 2026-12-02: edit, duplicate, hide/show, reorder with buttons, recycle bin, conflict warning, grades and topics manager.) Drag reorder still to do.
 - Links, images and PDF uploads; grade page; recently added; search; deck viewer page.
 - Deck title auto-fill; message for Drive PowerPoint links; remember last grade as well as topic.
 - Timed phone-size deck add and a visual phone and desktop walk-through (not done).

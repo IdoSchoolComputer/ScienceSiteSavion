@@ -157,8 +157,85 @@ foreach ($db->all("SELECT id FROM items WHERE type = 'game' AND deleted_at IS NU
 $modules = $get("/topic/$topicId")->body;
 $check('games in one group get module links to the live topics', str_contains($modules, 'class="modules"') && str_contains($modules, 'href="/topic/' . $other . '"'));
 $check('module bar lists the slides link', str_contains($modules, 'href="#decks"'));
+// --- Editing, ordering, hiding, recycle bin, grades and topics
+$deckId = (int) $db->value("SELECT MIN(id) FROM items WHERE type = 'deck' AND deleted_at IS NULL");
+$deckRow = static fn (): array => $db->one('SELECT * FROM items WHERE id = ?', [$deckId]);
+$bodyTopic = (int) $db->value("SELECT id FROM topics WHERE name = 'מערכות בגוף ומאזן מים'");
+$version = (int) $deckRow()['version'];
+$edit = ['csrf' => $token(), 'id' => (string) $deckId, 'title' => 'כותרת חדשה', 'topic' => (string) $bodyTopic,
+    'link' => "$base/d/$id/view?usp=sharing", 'version' => (string) $version];
+$check('edit form opens', $app->handle(new Request('GET', '/admin/item', query: ['id' => (string) $deckId], server: ['REMOTE_ADDR' => '10.0.0.1']))->status === 200);
+$check('edit without CSRF fails', $post('/admin/item', ['csrf' => 'bad'] + $edit)->status === 403 && $deckRow()['title'] !== 'כותרת חדשה');
+$post('/admin/item', $edit);
+$check('edit saves title, topic and link', $deckRow()['title'] === 'כותרת חדשה' && (int) $deckRow()['topic_id'] === $bodyTopic
+    && json_decode($deckRow()['data'], true)['slides_id'] === $id);
+$check('edited deck shows on its new topic', str_contains($get("/topic/$bodyTopic")->body, 'כותרת חדשה'));
+$stale = $post('/admin/item', ['title' => 'גרסה ישנה'] + $edit);
+$check('saving over a newer version warns instead of overwriting', $stale->status === 200 && str_contains($stale->body, 'מישהו אחר שמר') && $deckRow()['title'] === 'כותרת חדשה');
+$post('/admin/item', ['title' => 'גרסה ישנה', 'version' => (string) $deckRow()['version']] + $edit);
+$check('teacher can save anyway after seeing the conflict', $deckRow()['title'] === 'גרסה ישנה');
+$check('bad link in edit is refused', $post('/admin/item', ['link' => 'https://evil.example/x', 'version' => (string) $deckRow()['version']] + $edit)->status === 200
+    && json_decode($deckRow()['data'], true)['slides_id'] === $id);
+
+$post('/admin/item/hide', ['csrf' => $token(), 'id' => (string) $deckId]);
+$check('hidden item is gone for students', !str_contains($get("/topic/$bodyTopic")->body, 'גרסה ישנה'));
+$check('hidden item still listed for teachers', str_contains($get('/admin')->body, 'גרסה ישנה'));
+$post('/admin/item/show', ['csrf' => $token(), 'id' => (string) $deckId]);
+$check('shown item is back for students', str_contains($get("/topic/$bodyTopic")->body, 'גרסה ישנה'));
+
+$post('/admin/item/duplicate', ['csrf' => $token(), 'id' => (string) $deckId]);
+$copy = $db->one('SELECT * FROM items WHERE id = (SELECT MAX(id) FROM items)');
+$check('duplicate is a draft copy in the same topic', $copy['title'] === 'גרסה ישנה (עותק)' && $copy['status'] === 'draft' && (int) $copy['topic_id'] === $bodyTopic);
+$order = static fn (): array => array_map('intval', array_column($db->all(
+    'SELECT id FROM items WHERE topic_id = ? AND deleted_at IS NULL ORDER BY position, id', [$bodyTopic]), 'id'));
+$check('items start in the order added', $order() === [$deckId, (int) $copy['id']]);
+$post('/admin/item/up', ['csrf' => $token(), 'id' => (string) $copy['id']]);
+$check('moving up swaps with the neighbour', $order() === [(int) $copy['id'], $deckId]);
+$post('/admin/item/up', ['csrf' => $token(), 'id' => (string) $copy['id']]);
+$check('moving the first item up changes nothing', $order() === [(int) $copy['id'], $deckId]);
+$post('/admin/item/down', ['csrf' => $token(), 'id' => (string) $copy['id']]);
+$check('moving down swaps back', $order() === [$deckId, (int) $copy['id']]);
+
+$post('/admin/item/delete', ['csrf' => $token(), 'id' => (string) $deckId]);
+$check('removed item is in the recycle bin', str_contains($get('/admin/bin')->body, 'גרסה ישנה'));
+$check('removed item cannot be edited', $app->handle(new Request('GET', '/admin/item', query: ['id' => (string) $deckId], server: ['REMOTE_ADDR' => '10.0.0.1']))->status === 404);
+$post('/admin/item/restore', ['csrf' => $token(), 'id' => (string) $deckId]);
+$check('restored item is back for students', $deckRow()['deleted_at'] === null && str_contains($get("/topic/$bodyTopic")->body, 'גרסה ישנה'));
+
+$post('/admin/grade', ['csrf' => $token(), 'name' => 'כיתה ט']);
+$newGrade = (int) $db->value("SELECT id FROM grades WHERE name = 'כיתה ט'");
+$check('a grade can be added', $newGrade > 0);
+$post('/admin/grade', ['csrf' => $token(), 'id' => (string) $newGrade, 'name' => 'כיתה ט׳']);
+$check('a grade can be renamed', $db->value('SELECT name FROM grades WHERE id = ?', [$newGrade]) === 'כיתה ט׳');
+$post('/admin/grade', ['csrf' => $token(), 'name' => '']);
+$check('an empty grade name is refused', (int) $db->value('SELECT COUNT(*) FROM grades') === 3);
+$post('/admin/topic/edit', ['csrf' => $token(), 'id' => (string) $bodyTopic, 'grade' => (string) $newGrade, 'name' => 'גוף האדם']);
+$check('a topic can be renamed and moved to another grade', $db->one('SELECT name, grade_id FROM topics WHERE id = ?', [$bodyTopic]) === ['name' => 'גוף האדם', 'grade_id' => $newGrade]);
+$check('renamed topic appears in navigation', str_contains($get('/')->body, 'גוף האדם') && str_contains($get('/')->body, 'כיתה ט׳'));
+$post('/admin/topic/hide', ['csrf' => $token(), 'id' => (string) $bodyTopic]);
+$check('hidden topic is gone for students', !str_contains($get('/')->body, 'גוף האדם') && $get("/topic/$bodyTopic")->status === 404);
+$post('/admin/topic/show', ['csrf' => $token(), 'id' => (string) $bodyTopic]);
+$post('/admin/grade/delete', ['csrf' => $token(), 'id' => (string) $newGrade]);
+$check('removing a grade hides its topics and items', !str_contains($get('/')->body, 'גוף האדם') && $get("/topic/$bodyTopic")->status === 404);
+$check('admin list leaves out what is in the bin', !str_contains($get('/admin')->body, 'גוף האדם'));
+$check('bin explains the parent is removed', str_contains($get('/admin/bin')->body, 'כיתה ט׳'));
+$post('/admin/grade/restore', ['csrf' => $token(), 'id' => (string) $newGrade]);
+$check('restoring the grade brings everything back', str_contains($get("/topic/$bodyTopic")->body, 'גרסה ישנה'));
+$gradeOrder = static fn (): array => array_map('intval', array_column($db->all('SELECT id FROM grades WHERE deleted_at IS NULL ORDER BY position, id'), 'id'));
+$post('/admin/grade/up', ['csrf' => $token(), 'id' => (string) $newGrade]);
+$check('grades can be reordered', $gradeOrder()[1] === $newGrade);
+$check('structure actions need CSRF', $post('/admin/grade/delete', ['csrf' => 'bad', 'id' => (string) $newGrade])->status === 403);
+$check('unknown actions are not found', $post('/admin/grade/publish', ['csrf' => $token(), 'id' => (string) $newGrade])->status === 404);
+$check('admin pages have no stray English words', preg_match('/>[^<]*\b(?:Edit|Delete|Save|Cancel|Restore|Hide|Show|Move|Error)\b/', $get('/admin')->body . $get('/admin/structure')->body . $get('/admin/bin')->body) === 0);
+
 $session->data['auth']['seen'] = time() - 9 * 3600;
 $check('idle session expires', ($get('/admin')->headers['Location'] ?? '') === '/admin/login');
+$before = (int) $db->value('SELECT COUNT(*) FROM grades WHERE deleted_at IS NULL');
+$post('/admin/grade/delete', ['csrf' => $token(), 'id' => (string) $newGrade]);
+$post('/admin/item/hide', ['csrf' => $token(), 'id' => (string) $deckId]);
+$check('signed-out teachers cannot change grades or items', (int) $db->value('SELECT COUNT(*) FROM grades WHERE deleted_at IS NULL') === $before
+    && (int) $deckRow()['hidden'] === 0);
+$check('signed-out teachers cannot open the bin', ($get('/admin/bin')->headers['Location'] ?? '') === '/admin/login');
 
 $get('/admin/login');
 for ($i = 0; $i < 5; $i++) {

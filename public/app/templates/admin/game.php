@@ -7,17 +7,7 @@
   <input id="file" name="file" type="file" accept=".html,.htm,text/html">
   <label for="title">כותרת</label>
   <input id="title" name="title" type="text" maxlength="200" value="<?= e($gameTitle) ?>">
-  <label for="topic">נושא</label>
-  <select id="topic" name="topic">
-    <option value="">בחרו נושא</option>
-    <?php foreach ($grades as $grade): ?>
-      <optgroup label="<?= e($grade['name']) ?>">
-        <?php foreach ($grade['topics'] as $topic): ?>
-          <option value="<?= (int) $topic['id'] ?>"<?= (int) $topic['id'] === $topicId ? ' selected' : '' ?>><?= e($topic['name']) ?></option>
-        <?php endforeach ?>
-      </optgroup>
-    <?php endforeach ?>
-  </select>
+  <?php require __DIR__ . '/_topic_select.php' ?>
   <details>
     <summary>מתקדם: שיתוף התקדמות בין משחקים</summary>
     <p class="note">משחקים עם אותו שם קבוצה חולקים נקודות ודמות, ומוצגים עם כפתורי מעבר ביניהם. לארבעת משחקי המודולים כתבו <bdi dir="ltr">scouts</bdi>.</p>

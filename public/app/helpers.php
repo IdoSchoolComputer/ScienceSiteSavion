@@ -26,3 +26,14 @@ function logo_asset(string $variant = 'logo'): ?string
     }
     return null;
 }
+
+/** A database date-time as Hebrew text, for example "2 בדצמבר 2026, 14:05". */
+function hebrew_date(string $dateTime): string
+{
+    $time = strtotime($dateTime);
+    if ($time === false) {
+        return '';
+    }
+    $months = ['בינואר', 'בפברואר', 'במרץ', 'באפריל', 'במאי', 'ביוני', 'ביולי', 'באוגוסט', 'בספטמבר', 'באוקטובר', 'בנובמבר', 'בדצמבר'];
+    return date('j', $time) . ' ' . $months[(int) date('n', $time) - 1] . ' ' . date('Y, H:i', $time);
+}

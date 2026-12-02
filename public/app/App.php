@@ -136,10 +136,13 @@ final class App
 
         if (!$request->isPost()) {
             return match ($request->path) {
-                '/admin' => $this->adminPage('admin/start', ['title' => 'ניהול', 'items' => $this->content->adminItems(), 'flash' => $this->flash()]),
+                '/admin' => $this->adminPage('admin/start', ['title' => 'ניהול', 'tree' => $this->content->adminTree(), 'flash' => $this->flash()]),
                 '/admin/deck' => $this->deckForm($request),
                 '/admin/topic' => $this->topicForm($request),
                 '/admin/game' => $this->gameForm($request),
+                '/admin/item' => $this->itemForm($request),
+                '/admin/structure' => $this->structurePage(),
+                '/admin/bin' => $this->adminPage('admin/bin', ['title' => 'סל המחזור', 'bin' => $this->content->recycleBin(), 'flash' => $this->flash()]),
                 default => $this->notFound(),
             };
         }
@@ -153,14 +156,191 @@ final class App
                 return $this->topicForm($request);
             case '/admin/game':
                 return $this->gameForm($request);
-            case '/admin/item/publish':
-                $this->content->publish((int) $request->input('id'));
-                return Response::redirect('/admin');
-            case '/admin/item/delete':
-                $this->content->delete((int) $request->input('id'));
-                return Response::redirect('/admin');
+            case '/admin/item':
+                return $this->itemForm($request);
+            case '/admin/grade':
+                return $this->gradeForm($request);
+            case '/admin/topic/edit':
+                return $this->topicEdit($request);
+        }
+        if (preg_match('#^/admin/(item|topic|grade)/(publish|hide|show|duplicate|up|down|delete|restore)$#', $request->path, $match)) {
+            return $this->quickAction($match[1], $match[2], (int) $request->input('id'));
         }
         return $this->notFound();
+    }
+
+    /** Small one-click actions from the lists. Each says what happened, and where to undo it. */
+    private function quickAction(string $kind, string $action, int $id): Response
+    {
+        $table = ['item' => 'items', 'topic' => 'topics', 'grade' => 'grades'][$kind];
+        $back = match (true) {
+            $action === 'restore' => '/admin/bin',
+            $kind === 'item' => '/admin#item-' . $id,
+            default => '/admin/structure',
+        };
+        $message = null;
+        switch ($action) {
+            case 'publish':
+                if ($kind !== 'item') {
+                    return $this->notFound();
+                }
+                $this->content->publish($id);
+                $message = 'הפריט פורסם.';
+                break;
+            case 'hide':
+            case 'show':
+                $this->content->setHidden($table, $id, $action === 'hide');
+                $message = $action === 'hide' ? 'הוסתר מהתלמידים. אפשר להציג שוב בכל רגע.' : 'מוצג שוב לתלמידים.';
+                break;
+            case 'duplicate':
+                if ($kind !== 'item') {
+                    return $this->notFound();
+                }
+                $copy = $this->content->duplicate($id);
+                if ($copy !== null) {
+                    $back = '/admin/item?id=' . $copy;
+                    $message = 'נוצר עותק כטיוטה. אפשר לערוך אותו כאן.';
+                }
+                break;
+            case 'up':
+            case 'down':
+                $this->content->move($table, $id, $action === 'up' ? -1 : 1);
+                break;
+            case 'delete':
+                $this->content->remove($table, $id);
+                $message = 'הועבר לסל המחזור. אפשר לשחזר משם.';
+                if ($kind === 'item') {
+                    $back = '/admin';
+                }
+                break;
+            case 'restore':
+                $this->content->restore($table, $id);
+                $message = 'שוחזר.';
+                break;
+        }
+        if ($message !== null) {
+            $this->session->set('flash', [$message]);
+        }
+        return Response::redirect($back);
+    }
+
+    /** Edits an item's title, topic and (for a deck) link, warning if another teacher saved in between. */
+    private function itemForm(Request $request): Response
+    {
+        $id = (int) ($request->isPost() ? $request->input('id') : ($request->query['id'] ?? 0));
+        $item = $this->content->adminItem($id);
+        if ($item === null) {
+            return $this->message('הפריט לא נמצא', 'ייתכן שמורה אחר העביר אותו לסל המחזור.', 404);
+        }
+        $form = [
+            'title' => $item['title'],
+            'topic' => (int) $item['topic_id'],
+            'link' => $item['type'] === 'deck' ? $item['deck']->openUrl() : '',
+            'group' => (string) ($item['data']['group'] ?? ''),
+            'version' => (int) $item['version'],
+        ];
+        $errors = [];
+        $conflict = false;
+
+        if ($request->isPost()) {
+            $form = [
+                'title' => trim($request->input('title')),
+                'topic' => (int) $request->input('topic'),
+                'link' => trim($request->input('link')),
+                'group' => trim($request->input('group')),
+                'version' => (int) $request->input('version'),
+            ];
+            $data = [];
+            if ($form['title'] === '' || mb_strlen($form['title']) > 200) {
+                $errors[] = 'כתבו כותרת של עד 200 תווים.';
+            }
+            if (!$this->content->topicExists($form['topic'])) {
+                $errors[] = 'בחרו נושא.';
+            }
+            if ($item['type'] === 'deck') {
+                $deck = SlidesLink::parse($form['link']);
+                if ($deck === null) {
+                    $errors[] = 'זה לא קישור למצגת של Google. פתחו את המצגת, העתיקו את הקישור והדביקו כאן.';
+                } else {
+                    $data = ['slides_id' => $deck->id, 'published' => $deck->published];
+                }
+            }
+            if ($item['type'] === 'game') {
+                if (!preg_match('/^[a-z0-9_-]{0,40}$/', $form['group'])) {
+                    $errors[] = 'שם קבוצת ההתקדמות: אותיות אנגליות קטנות, ספרות, מקף או קו תחתון בלבד.';
+                }
+                $data = ['group' => $form['group']];
+            }
+            if ($errors === []) {
+                $saved = $this->content->updateItem($id, $form['version'], [
+                    'title' => $form['title'],
+                    'topic_id' => $form['topic'],
+                    'data' => $data,
+                ]);
+                if ($saved) {
+                    $this->session->set('last_topic', $form['topic']);
+                    $this->session->set('flash', ['השינויים נשמרו.']);
+                    return Response::redirect('/admin#item-' . $id);
+                }
+                // Another teacher saved first: show both versions and let this teacher decide.
+                $conflict = true;
+            }
+        }
+
+        return $this->adminPage('admin/item', [
+            'title' => 'עריכה',
+            'item' => $item,
+            'form' => $form,
+            'grades' => $this->content->adminTree(),
+            'errors' => $errors,
+            'conflict' => $conflict,
+            'saved' => $conflict ? $this->content->adminItem($id) : null,
+        ]);
+    }
+
+    private function structurePage(array $errors = []): Response
+    {
+        return $this->adminPage('admin/structure', [
+            'title' => 'כיתות ונושאים',
+            'tree' => $this->content->adminTree(),
+            'errors' => $errors,
+            'flash' => $this->flash(),
+        ]);
+    }
+
+    /** Adds a grade (no id) or renames one. */
+    private function gradeForm(Request $request): Response
+    {
+        $name = trim($request->input('name'));
+        $id = (int) $request->input('id');
+        if ($name === '' || mb_strlen($name) > 100) {
+            return $this->structurePage(['כתבו שם כיתה של עד 100 תווים.']);
+        }
+        if ($id === 0) {
+            $this->content->addGrade($name);
+            $this->session->set('flash', ['הכיתה נוספה. עכשיו אפשר להוסיף לה נושאים.']);
+        } elseif ($this->content->gradeExists($id)) {
+            $this->content->renameGrade($id, $name);
+            $this->session->set('flash', ['השם נשמר.']);
+        }
+        return Response::redirect('/admin/structure');
+    }
+
+    /** Renames a topic or moves it to another grade. */
+    private function topicEdit(Request $request): Response
+    {
+        $name = trim($request->input('name'));
+        $id = (int) $request->input('id');
+        $gradeId = (int) $request->input('grade');
+        if ($name === '' || mb_strlen($name) > 150) {
+            return $this->structurePage(['כתבו שם נושא של עד 150 תווים.']);
+        }
+        if (!$this->content->topicExists($id) || !$this->content->gradeExists($gradeId)) {
+            return $this->structurePage(['הנושא או הכיתה לא נמצאו. ייתכן שמורה אחר שינה אותם; רעננו את הדף.']);
+        }
+        $this->content->updateTopic($id, $gradeId, $name);
+        $this->session->set('flash', ['הנושא נשמר.']);
+        return Response::redirect('/admin/structure');
     }
 
     private function setup(Request $request): Response
@@ -223,7 +403,7 @@ final class App
 
         return $this->adminPage('admin/deck', [
             'title' => 'הוספת מצגת',
-            'grades' => $this->content->tree(),
+            'grades' => $this->content->adminTree(),
             'link' => $link,
             'deckTitle' => $title,
             'topicId' => $topicId,
@@ -281,7 +461,7 @@ final class App
 
         return $this->adminPage('admin/game', [
             'title' => 'הוספת משחק',
-            'grades' => $this->content->tree(),
+            'grades' => $this->content->adminTree(),
             'gameTitle' => $title,
             'group' => $group,
             'topicId' => $topicId,
@@ -292,7 +472,9 @@ final class App
     private function topicForm(Request $request): Response
     {
         $name = trim($request->input('name'));
-        $gradeId = (int) $request->input('grade');
+        $gradeId = (int) ($request->isPost()
+            ? $request->input('grade')
+            : $this->content->gradeOfTopic((int) $this->session->get('last_topic')));
         $errors = [];
         if ($request->isPost()) {
             if ($name === '' || mb_strlen($name) > 150) {
@@ -308,7 +490,7 @@ final class App
         }
         return $this->adminPage('admin/topic', [
             'title' => 'נושא חדש',
-            'grades' => $this->content->tree(),
+            'grades' => $this->content->adminGrades(),
             'name' => $name,
             'gradeId' => $gradeId,
             'errors' => $errors,
