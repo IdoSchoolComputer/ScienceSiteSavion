@@ -37,5 +37,6 @@
 </nav>
 <?php endif ?>
 <main id="main"><?= $content ?></main>
+<?php if ($isAdmin): ?><script src="<?= e(asset('js/admin.js')) ?>" defer></script><?php endif ?>
 </body>
 </html>

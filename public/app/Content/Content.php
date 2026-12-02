@@ -53,6 +53,53 @@ final class Content
         return array_map(self::withDeck(...), $rows);
     }
 
+    /** @return list<array<string,mixed>> published summaries of a topic, with their abstract */
+    public function visibleSummaries(int $topicId): array
+    {
+        $rows = $this->db->all(
+            'SELECT i.id, i.title, i.data FROM ' . self::JOINED . ' WHERE ' . self::VISIBLE . "
+             AND i.type = 'summary' AND i.topic_id = ? ORDER BY i.position, i.id",
+            [$topicId]
+        );
+        return array_map(static function (array $row): array {
+            $row['abstract'] = (string) ((json_decode((string) $row['data'], true) ?: [])['abstract'] ?? '');
+            unset($row['data']);
+            return $row;
+        }, $rows);
+    }
+
+    /** A published summary with its topic, for the student page. @return array<string,mixed>|null */
+    public function visibleSummary(int $id): ?array
+    {
+        $row = $this->db->one(
+            'SELECT i.id, i.title, i.data, t.id AS topic_id, t.name AS topic_name, g.name AS grade_name FROM '
+            . self::JOINED . ' WHERE ' . self::VISIBLE . " AND i.type = 'summary' AND i.id = ?",
+            [$id]
+        );
+        if ($row === null) {
+            return null;
+        }
+        $data = json_decode((string) $row['data'], true) ?: [];
+        $row['abstract'] = (string) ($data['abstract'] ?? '');
+        $row['blocks'] = is_array($data['blocks'] ?? null) ? $data['blocks'] : [];
+        unset($row['data']);
+        return $row;
+    }
+
+    /**
+     * @param array{abstract:string,blocks:list<array{type:string,text:string,definition:string}>} $data
+     */
+    public function addSummary(int $topicId, string $title, array $data, bool $publish): int
+    {
+        $position = (int) $this->db->value('SELECT COALESCE(MAX(position), 0) + 1 FROM items WHERE topic_id = ?', [$topicId]);
+        $this->db->run(
+            "INSERT INTO items (topic_id, type, title, description, data, status, position, created_at, updated_at, published_at)
+             VALUES (?, 'summary', ?, '', ?, ?, ?, NOW(), NOW(), IF(? = 1, NOW(), NULL))",
+            [$topicId, $title, json_encode($data, JSON_THROW_ON_ERROR), $publish ? 'published' : 'draft', $position, $publish ? 1 : 0]
+        );
+        return $this->db->lastId();
+    }
+
     /** @return list<array<string,mixed>> */
     public function visibleGames(int $topicId): array
     {

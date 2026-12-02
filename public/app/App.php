@@ -14,6 +14,8 @@ use App\Http\Request;
 use App\Http\Response;
 use App\Http\SecurityHeaders;
 use App\Slides\SlidesLink;
+use App\Summaries\GeminiPrompts;
+use App\Summaries\SummaryParser;
 
 /** Routing and request handling. Has no side effects on globals, so tests can call it directly. */
 final class App
@@ -54,8 +56,15 @@ final class App
                     'title' => $topic['name'],
                     'topic' => $topic,
                     'decks' => $this->content->visibleDecks((int) $match[1]),
+                    'summaries' => $this->content->visibleSummaries((int) $match[1]),
                     'games' => $this->games((int) $match[1]),
                 ]);
+            }
+        }
+        if (preg_match('#^/summary/(\d{1,9})$#', $request->path, $match)) {
+            $summary = $this->content->visibleSummary((int) $match[1]);
+            if ($summary !== null) {
+                return $this->page('summary', ['title' => $summary['title'], 'summary' => $summary]);
             }
         }
         if (preg_match('#^/game/(\d{1,9})$#', $request->path, $match)) {
@@ -141,6 +150,7 @@ final class App
                 '/admin/topic' => $this->topicForm($request),
                 '/admin/game' => $this->gameForm($request),
                 '/admin/item' => $this->itemForm($request),
+                '/admin/summary' => $this->summaryForm($request),
                 '/admin/structure' => $this->structurePage(),
                 '/admin/bin' => $this->adminPage('admin/bin', ['title' => 'סל המחזור', 'bin' => $this->content->recycleBin(), 'flash' => $this->flash()]),
                 default => $this->notFound(),
@@ -158,6 +168,8 @@ final class App
                 return $this->gameForm($request);
             case '/admin/item':
                 return $this->itemForm($request);
+            case '/admin/summary':
+                return $this->summaryForm($request);
             case '/admin/grade':
                 return $this->gradeForm($request);
             case '/admin/topic/edit':
@@ -232,6 +244,9 @@ final class App
         if ($item === null) {
             return $this->message('הפריט לא נמצא', 'ייתכן שמורה אחר העביר אותו לסל המחזור.', 404);
         }
+        if ($item['type'] === 'summary') {
+            return Response::redirect('/admin/summary?id=' . $id);
+        }
         $form = [
             'title' => $item['title'],
             'topic' => (int) $item['topic_id'],
@@ -296,6 +311,203 @@ final class App
             'conflict' => $conflict,
             'saved' => $conflict ? $this->content->adminItem($id) : null,
         ]);
+    }
+
+    /**
+     * Summaries: a start screen (Gemini prompt + "ייבוא חכם"), then one card editor for imported, new and
+     * existing summaries. Every change is a plain form post, so nothing is saved until "שמירה" or "פרסום".
+     */
+    private function summaryForm(Request $request): Response
+    {
+        $existing = null;
+        $id = (int) ($request->isPost() ? $request->input('id') : ($request->query['id'] ?? 0));
+        if ($id > 0) {
+            $existing = $this->content->adminItem($id);
+            if ($existing === null || $existing['type'] !== 'summary') {
+                return $this->message('הסיכום לא נמצא', 'ייתכן שמורה אחר העביר אותו לסל המחזור.', 404);
+            }
+        }
+
+        if (!$request->isPost()) {
+            if ($existing !== null) {
+                return $this->summaryEditor([
+                    'id' => $id,
+                    'version' => (int) $existing['version'],
+                    'status' => $existing['status'],
+                    'title' => $existing['title'],
+                    'abstract' => (string) ($existing['data']['abstract'] ?? ''),
+                    'blocks' => self::cleanBlocks(is_array($existing['data']['blocks'] ?? null) ? $existing['data']['blocks'] : []),
+                    'topic' => (int) $existing['topic_id'],
+                    'unrecognized' => '',
+                ]);
+            }
+            if (($request->query['new'] ?? '') === '1') {
+                return $this->summaryEditor(self::emptySummary((int) $this->session->get('last_topic')));
+            }
+            $topicId = (int) ($request->query['topic'] ?? $this->session->get('last_topic'));
+            $length = (string) ($request->query['length'] ?? 'medium');
+            $level = (string) ($request->query['level'] ?? 'regular');
+            $promptTopic = $this->promptTopic($topicId);
+            return $this->adminPage('admin/summary-start', [
+                'title' => 'הוספת סיכום',
+                'grades' => $this->content->adminTree(),
+                'topicId' => $promptTopic['id'],
+                'length' => isset(GeminiPrompts::LENGTHS[$length]) ? $length : 'medium',
+                'level' => isset(GeminiPrompts::LEVELS[$level]) ? $level : 'regular',
+                'prompt' => GeminiPrompts::summary($promptTopic['grade'], $promptTopic['topic'], $length, $level),
+                'errors' => [],
+            ]);
+        }
+
+        $op = $request->input('op');
+        if ($op === 'import') {
+            $pasted = $request->input('text');
+            if (trim($pasted) === '' || strlen($pasted) > 200000) {
+                return $this->adminPage('admin/summary-start', [
+                    'title' => 'הוספת סיכום',
+                    'grades' => $this->content->adminTree(),
+                    'topicId' => (int) $request->input('topic'),
+                    'length' => 'medium',
+                    'level' => 'regular',
+                    'prompt' => '',
+                    'errors' => [trim($pasted) === '' ? 'הדביקו את התשובה של Gemini בתיבה.' : 'הטקסט ארוך מדי.'],
+                ]);
+            }
+            $parsed = SummaryParser::parse($pasted);
+            $state = self::emptySummary((int) $request->input('topic'));
+            $state['title'] = $parsed['title'];
+            $state['abstract'] = $parsed['abstract'];
+            $state['blocks'] = $parsed['blocks'];
+            $state['unrecognized'] = implode("\n", $parsed['unrecognized']);
+            return $this->summaryEditor($state, [], $parsed['outside'], true);
+        }
+
+        $state = [
+            'id' => $id,
+            'version' => (int) $request->input('version'),
+            'status' => $existing['status'] ?? 'draft',
+            'title' => trim($request->input('title')),
+            'abstract' => trim($request->input('abstract')),
+            'blocks' => self::cleanBlocks($request->records('blocks', ['type', 'text', 'definition'], SummaryParser::MAX_BLOCKS + 1)),
+            'topic' => (int) $request->input('topic'),
+            'unrecognized' => trim($request->input('unrecognized')),
+        ];
+
+        // Card operations: add, remove, move. They only change the form.
+        if (preg_match('/^(add):(heading|paragraph|bullet|term)$|^(remove|up|down):(\d{1,3})$/', $op, $match)) {
+            $blocks = $state['blocks'];
+            if ($match[1] === 'add' && count($blocks) < SummaryParser::MAX_BLOCKS) {
+                $blocks[] = ['type' => $match[2], 'text' => '', 'definition' => ''];
+            } elseif (($match[3] ?? '') !== '') {
+                $index = (int) $match[4];
+                $target = $match[3] === 'up' ? $index - 1 : $index + 1;
+                if ($match[3] === 'remove' && isset($blocks[$index])) {
+                    array_splice($blocks, $index, 1);
+                } elseif (isset($blocks[$index], $blocks[$target])) {
+                    [$blocks[$index], $blocks[$target]] = [$blocks[$target], $blocks[$index]];
+                }
+            }
+            $state['blocks'] = array_values($blocks);
+            return $this->summaryEditor($state);
+        }
+
+        if ($op !== 'draft' && $op !== 'publish' && $op !== 'force-draft' && $op !== 'force-publish') {
+            return $this->summaryEditor($state, [], [], true);
+        }
+        $unrecognized = $state['unrecognized'] === '' ? [] : explode("\n", $state['unrecognized']);
+        $errors = array_column(SummaryParser::problems($state['title'], $state['blocks'], $unrecognized), 'text');
+        if (!$this->content->topicExists($state['topic'])) {
+            $errors[] = 'בחרו נושא.';
+        }
+        if (count($state['blocks']) > SummaryParser::MAX_BLOCKS) {
+            $errors[] = 'אפשר עד ' . SummaryParser::MAX_BLOCKS . ' פריטים בסיכום.';
+        }
+        if ($errors !== []) {
+            return $this->summaryEditor($state, $errors, [], true);
+        }
+
+        $publish = $op === 'publish' || $op === 'force-publish';
+        $data = ['abstract' => $state['abstract'], 'blocks' => $state['blocks']];
+        if ($id === 0) {
+            $id = $this->content->addSummary($state['topic'], $state['title'], $data, $publish);
+        } else {
+            if (str_starts_with($op, 'force-')) {
+                $state['version'] = (int) $this->content->adminItem($id)['version'];
+            }
+            if (!$this->content->updateItem($id, $state['version'], ['title' => $state['title'], 'topic_id' => $state['topic'], 'data' => $data])) {
+                return $this->summaryEditor($state, [], [], true, true);
+            }
+            if ($publish) {
+                $this->content->publish($id);
+            }
+        }
+        $this->session->set('last_topic', $state['topic']);
+        $this->session->set('flash', [$publish ? 'הסיכום פורסם.' : 'הסיכום נשמר כטיוטה. התלמידים עוד לא רואים אותו.']);
+        return Response::redirect('/admin#item-' . $id);
+    }
+
+    /**
+     * @param array<string,mixed> $state
+     * @param list<string> $errors
+     * @param list<string> $outside
+     */
+    private function summaryEditor(array $state, array $errors = [], array $outside = [], bool $checked = false, bool $conflict = false): Response
+    {
+        $unrecognized = $state['unrecognized'] === '' ? [] : explode("\n", (string) $state['unrecognized']);
+        $problems = $checked ? SummaryParser::problems($state['title'], $state['blocks'], $unrecognized) : [];
+        return $this->adminPage('admin/summary', [
+            'title' => $state['id'] ? 'עריכת סיכום' : 'סיכום חדש',
+            'state' => $state,
+            'grades' => $this->content->adminTree(),
+            'errors' => $errors,
+            'problems' => $problems,
+            'outside' => $outside,
+            'conflict' => $conflict,
+            'correction' => $problems === [] ? '' : SummaryParser::correctionRequest($problems, $unrecognized),
+        ]);
+    }
+
+    /** @return array<string,mixed> */
+    private static function emptySummary(int $topicId): array
+    {
+        return ['id' => 0, 'version' => 0, 'status' => 'draft', 'title' => '', 'abstract' => '', 'blocks' => [], 'topic' => $topicId, 'unrecognized' => ''];
+    }
+
+    /**
+     * Keeps only known block types and fields, as plain trimmed strings.
+     * @param array<mixed> $blocks
+     * @return list<array{type:string,text:string,definition:string}>
+     */
+    private static function cleanBlocks(array $blocks): array
+    {
+        $clean = [];
+        foreach ($blocks as $block) {
+            if (!is_array($block) || !in_array($block['type'] ?? '', ['heading', 'paragraph', 'bullet', 'term'], true)) {
+                continue;
+            }
+            $clean[] = [
+                'type' => $block['type'],
+                'text' => trim(str_replace(["\r", "\n"], ' ', (string) ($block['text'] ?? ''))),
+                'definition' => $block['type'] === 'term' ? trim(str_replace(["\r", "\n"], ' ', (string) ($block['definition'] ?? ''))) : '',
+            ];
+        }
+        return $clean;
+    }
+
+    /** The topic (and its grade) a prompt is filled with; falls back to the first topic. @return array{id:int,grade:string,topic:string} */
+    private function promptTopic(int $topicId): array
+    {
+        $first = null;
+        foreach ($this->content->adminTree() as $grade) {
+            foreach ($grade['topics'] as $topic) {
+                $entry = ['id' => (int) $topic['id'], 'grade' => (string) $grade['name'], 'topic' => (string) $topic['name']];
+                $first ??= $entry;
+                if ((int) $topic['id'] === $topicId) {
+                    return $entry;
+                }
+            }
+        }
+        return $first ?? ['id' => 0, 'grade' => '', 'topic' => ''];
     }
 
     private function structurePage(array $errors = []): Response
@@ -459,7 +671,10 @@ final class App
             }
         }
 
+        $promptTopic = $this->promptTopic((int) ($request->query['prompt_topic'] ?? $topicId));
         return $this->adminPage('admin/game', [
+            'prompt' => GeminiPrompts::game($promptTopic['grade'], $promptTopic['topic']),
+            'promptTopicId' => $promptTopic['id'],
             'title' => 'הוספת משחק',
             'grades' => $this->content->adminTree(),
             'gameTitle' => $title,

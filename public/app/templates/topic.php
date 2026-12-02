@@ -1,6 +1,6 @@
 <nav class="crumbs" aria-label="מיקום באתר"><a href="/">דף הבית</a> <span aria-hidden="true">›</span> <?= e($topic['grade_name']) ?></nav>
 <h1 class="page-title"><?= e($topic['name']) ?></h1>
-<?php if ($games === [] && $decks === []): ?>
+<?php if ($games === [] && $decks === [] && $summaries === []): ?>
   <p class="empty">עוד לא הוספו חומרים לנושא הזה. כדאי לחזור בקרוב.</p>
 <?php endif ?>
 
@@ -24,6 +24,17 @@
     <iframe class="game" id="frame-<?= (int) $game['id'] ?>" src="/game/<?= (int) $game['id'] ?>" title="<?= e($game['title']) ?>" loading="lazy" allow="fullscreen" allowfullscreen></iframe>
   </section>
 <?php endforeach ?>
+
+<?php if ($summaries !== []): ?>
+  <section id="summaries" aria-labelledby="summaries-title">
+    <h2 id="summaries-title">📝 סיכומים</h2>
+    <ul class="tiles">
+      <?php foreach ($summaries as $item): ?>
+        <li><a class="tile summary-tile" href="/summary/<?= (int) $item['id'] ?>"><span><strong><?= text_with_ltr($item['title']) ?></strong><?php if ($item['abstract'] !== ''): ?><small><?= text_with_ltr($item['abstract']) ?></small><?php endif ?></span></a></li>
+      <?php endforeach ?>
+    </ul>
+  </section>
+<?php endif ?>
 
 <?php if ($decks !== []): ?>
   <section id="decks" aria-labelledby="decks-title">

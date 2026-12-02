@@ -37,3 +37,31 @@ function hebrew_date(string $dateTime): string
     $months = ['בינואר', 'בפברואר', 'במרץ', 'באפריל', 'במאי', 'ביוני', 'ביולי', 'באוגוסט', 'בספטמבר', 'באוקטובר', 'בנובמבר', 'בדצמבר'];
     return date('j', $time) . ' ' . $months[(int) date('n', $time) - 1] . ' ' . date('Y, H:i', $time);
 }
+
+/**
+ * Escapes text and wraps runs of Latin letters, digits, units and formulas (V, 5 A, H₂O, -273°C, P = V · I)
+ * in a left-to-right isolate, so they never come out reversed inside Hebrew text.
+ */
+function text_with_ltr(string $text): string
+{
+    $sub = '\x{2070}-\x{2079}\x{2080}-\x{2089}\x{00B2}\x{00B3}\x{00B9}';
+    // A sign only before a digit, and not after a Hebrew letter (ב-273 is "in 273", not minus).
+    // Dots, commas and colons only inside a run (5.2, 1:2); a space only before more Latin, digits or operators.
+    $pattern = '/(?:(?<![\x{05D0}-\x{05EA}])[+\-](?=\d))?[A-Za-z0-9' . $sub . ']'
+        . '(?:[A-Za-z0-9' . $sub . 'ΩΔλμπ°%+\-=×·\/^()\[\]]|[.,:](?=[A-Za-z0-9])|\s(?=[A-Za-z0-9+\-=×·\/(\[]))*/u';
+    $out = '';
+    $offset = 0;
+    if (preg_match_all($pattern, $text, $matches, PREG_OFFSET_CAPTURE)) {
+        foreach ($matches[0] as [$run, $at]) {
+            $run = rtrim($run, " +-=×·/^([");
+            while (str_ends_with($run, ')') && substr_count($run, ')') > substr_count($run, '(')) {
+                $run = rtrim(substr($run, 0, -1), ' ');
+            }
+            $out .= e(substr($text, $offset, $at - $offset));
+            // A lone number needs no isolate; anything with letters or symbols does.
+            $out .= preg_match('/^\d+$/', $run) ? e($run) : '<bdi dir="ltr">' . e($run) . '</bdi>';
+            $offset = $at + strlen($run);
+        }
+    }
+    return $out . e(substr($text, $offset));
+}

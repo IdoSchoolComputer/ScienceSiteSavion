@@ -11,6 +11,8 @@ use App\Db\Migrator;
 use App\ErrorLog;
 use App\Http\Request;
 use App\Slides\SlidesLink;
+use App\Summaries\GeminiPrompts;
+use App\Summaries\SummaryParser;
            
 require dirname(__DIR__) . '/public/app/bootstrap.php';
 
@@ -58,6 +60,43 @@ foreach ([
 ] as $link) {
     $check('rejects ' . ($link === '' ? '(empty)' : $link), SlidesLink::parse($link) === null);
 }
+
+// --- Gemini summary parser (made-up sample replies, never real lesson content)
+$clean = "=== סיכום ===\nכותרת: דוגמה\nתקציר: תקציר לדוגמה.\nחלק: חלק א\nפסקה: פסקה לדוגמה.\nנקודה: נקודה א\nמושג: מושג - הסבר\n=== סוף ===";
+$r = SummaryParser::parse($clean);
+$check('parser reads a clean reply', $r['title'] === 'דוגמה' && $r['abstract'] === 'תקציר לדוגמה.' && count($r['blocks']) === 4
+    && $r['blocks'][3] === ['type' => 'term', 'text' => 'מושג', 'definition' => 'הסבר'] && $r['unrecognized'] === [] && $r['outside'] === []
+    && SummaryParser::problems($r['title'], $r['blocks']) === []);
+$messy = "בטח! הנה הסיכום:\n\n```\n=== סיכום ===\r\n**כותרת:** דוגמה\n\u{200F}תקציר: שורה ראשונה\nשורה שנייה\n\n## חלק: חלק א\n1. פסקה: פסקה.\n- נקודה: א\n* **נקודה**: ב\n2) מושג: אנרגיה – יכולת לבצע עבודה\nמושג：חום — אנרגיה שעוברת\n=== סוף ===\n```\nבהצלחה! 😊";
+$r = SummaryParser::parse($messy);
+$check('parser strips fences, bold, headings, numbering and bullets', $r['title'] === 'דוגמה' && array_column($r['blocks'], 'type') === ['heading', 'paragraph', 'bullet', 'bullet', 'term', 'term']);
+$check('a label with its text on the next line is joined', SummaryParser::parse("פסקה:\nהטקסט")['blocks'][0]['text'] === 'הטקסט');
+$check('parser joins a wrapped line', $r['abstract'] === 'שורה ראשונה שורה שנייה');
+$check('parser handles other dashes and colons', $r['blocks'][4]['definition'] === 'יכולת לבצע עבודה' && $r['blocks'][5] === ['type' => 'term', 'text' => 'חום', 'definition' => 'אנרגיה שעוברת']);
+$check('chatbot sentences around the markers are kept aside, not dropped', $r['outside'] === ['בטח! הנה הסיכום:', 'בהצלחה! 😊'] && $r['unrecognized'] === []);
+$check('messy reply has no problems', SummaryParser::problems($r['title'], $r['blocks'], $r['unrecognized']) === []);
+$r = SummaryParser::parse("כותרת: בלי סימונים\nפסקה: טקסט\n\nשורה בלי תווית\nמושג: מים - H₂O");
+$check('works without markers; a stray line is shown, not guessed', count($r['blocks']) === 2 && $r['unrecognized'] === ['שורה בלי תווית'] && $r['blocks'][1]['definition'] === 'H₂O');
+$check('a line after a term without explanation is not glued to it', SummaryParser::parse("מושג: נתיך\nשורה מוזרה")['unrecognized'] === ['שורה מוזרה']);
+$check('a line after a section heading is not glued to it', SummaryParser::parse("חלק: א\nשורה")['unrecognized'] === ['שורה']);
+$check('a hyphen inside a word is not a term separator', SummaryParser::parse("מושג: תת-אטומי - קטן מאטום")['blocks'][0] === ['type' => 'term', 'text' => 'תת-אטומי', 'definition' => 'קטן מאטום']);
+$broken = SummaryParser::parse("=== סיכום ===\nתקציר: בלי כותרת\nחלק: א\nפסקה:\nמושג: מושג בלי הסבר\nחלק:\nכותרת: מאוחרת\nכותרת: שנייה\nסתם שורה\n=== סוף ===");
+$problems = array_column(SummaryParser::problems($broken['title'], $broken['blocks'], $broken['unrecognized']), 'text');
+$check('broken reply: missing text is named by type and number', in_array('בפסקה 1 אין טקסט.', $problems, true) && in_array('בחלק 2 אין טקסט.', $problems, true));
+$check('broken reply: term without definition is explained', in_array('במושג 1 חסר הסבר. כותבים: מושג - הסבר.', $problems, true));
+$check('broken reply: a second title is not merged', $broken['title'] === 'מאוחרת' && in_array('כותרת: שנייה', $broken['unrecognized'], true));
+$noTitle = SummaryParser::problems('', [], []);
+$check('empty reply: no title and no content are reported', count($noTitle) === 2 && str_contains($noTitle[0]['text'], 'כותרת'));
+$fix = SummaryParser::correctionRequest(SummaryParser::problems($broken['title'], $broken['blocks'], $broken['unrecognized']), $broken['unrecognized']);
+$check('correction request lists each problem and stray line for Gemini', str_contains($fix, 'בפסקה 1 אין טקסט.') && str_contains($fix, '"סתם שורה"') && !str_contains($fix, 'טקסט שלא זוהה'));
+$prompt = GeminiPrompts::summary('כיתה ח', 'התא', 'short', 'basic');
+$check('summary prompt is filled in and shows the exact format', str_contains($prompt, 'כיתה: כיתה ח') && str_contains($prompt, 'נושא: התא') && str_contains($prompt, '=== סיכום ===')
+    && str_contains($prompt, 'חומר השיעור:'));
+$example = substr($prompt, strpos($prompt, "\n=== סיכום ===") + 1);
+$example = SummaryParser::parse(substr($example, 0, strpos($example, '=== סוף ===') + strlen('=== סוף ===')));
+$check('the example inside the prompt parses cleanly', $example['title'] === 'התא' && SummaryParser::problems($example['title'], $example['blocks']) === []);
+$check('game prompt is filled in', str_contains(GeminiPrompts::game('כיתה ז', 'חומרים'), 'נושא: חומרים'));
+$check('units and formulas are isolated left to right, and escaped', text_with_ltr('ב-5 V ו-H₂O <b>') === 'ב-<bdi dir="ltr">5 V</bdi> ו-<bdi dir="ltr">H₂O</bdi> &lt;<bdi dir="ltr">b</bdi>&gt;');
 
 // --- Migrations and seed
 $check('four decks seeded', (int) $db->value("SELECT COUNT(*) FROM items WHERE type = 'deck'") === 4);
@@ -157,6 +196,42 @@ foreach ($db->all("SELECT id FROM items WHERE type = 'game' AND deleted_at IS NU
 $modules = $get("/topic/$topicId")->body;
 $check('games in one group get module links to the live topics', str_contains($modules, 'class="modules"') && str_contains($modules, 'href="/topic/' . $other . '"'));
 $check('module bar lists the slides link', str_contains($modules, 'href="#decks"'));
+// --- Summaries in the admin and for students
+$summaryCount = static fn (): int => (int) $db->value("SELECT COUNT(*) FROM items WHERE type = 'summary'");
+$check('summary start screen shows a filled prompt', str_contains($app->handle(new Request('GET', '/admin/summary', query: ['topic' => (string) $topicId], server: ['REMOTE_ADDR' => '10.0.0.1']))->body, 'העתקת הנחיה ל-Gemini'));
+$check('game screen shows a filled prompt', str_contains($get('/admin/game')->body, 'game-prompt'));
+$imported = $post('/admin/summary', ['csrf' => $token(), 'op' => 'import', 'topic' => (string) $topicId, 'text' => $messy]);
+$check('import shows editable cards without saving', $imported->status === 200 && substr_count($imported->body, 'class="block-card') === 6 && $summaryCount() === 0);
+$check('import shows the chatbot text it left out', str_contains($imported->body, 'בטח! הנה הסיכום:'));
+$brokenScreen = $post('/admin/summary', ['csrf' => $token(), 'op' => 'import', 'topic' => (string) $topicId, 'text' => "פסקה:\n\nסתם שורה"]);
+$check('broken import lists Hebrew problems and a correction request', str_contains($brokenScreen->body, 'חסרה כותרת לסיכום.') && str_contains($brokenScreen->body, 'בפסקה 1 אין טקסט.') && str_contains($brokenScreen->body, 'id="correction"'));
+$form = ['csrf' => $token(), 'id' => '0', 'version' => '0', 'title' => 'סיכום <script>x</script>', 'abstract' => 'ב-5 V',
+    'topic' => (string) $topicId, 'unrecognized' => '',
+    'blocks' => [['type' => 'heading', 'text' => 'חלק'], ['type' => 'paragraph', 'text' => 'פסקה <img src=x onerror=alert(1)>'], ['type' => 'script', 'text' => 'זדוני'], ['type' => 'term', 'text' => 'מושג', 'definition' => 'הסבר']]];
+$added = $post('/admin/summary', ['op' => 'add:bullet'] + $form);
+$check('adding a card only changes the form', substr_count($added->body, 'class="block-card') === 4 && $summaryCount() === 0);
+$check('unknown block types are dropped by the server', !str_contains($added->body, 'זדוני'));
+$check('saving with stray text is refused', $post('/admin/summary', ['op' => 'draft', 'unrecognized' => 'משהו'] + $form)->status === 200 && $summaryCount() === 0);
+$check('saving without CSRF fails', $post('/admin/summary', ['op' => 'publish', 'csrf' => 'bad'] + $form)->status === 403 && $summaryCount() === 0);
+$post('/admin/summary', ['op' => 'draft'] + $form);
+$summaryId = (int) $db->value("SELECT MAX(id) FROM items WHERE type = 'summary'");
+$check('summary is saved as a draft', $summaryCount() === 1 && $db->value('SELECT status FROM items WHERE id = ?', [$summaryId]) === 'draft');
+$check('students cannot open a draft summary', $get("/summary/$summaryId")->status === 404 && !str_contains($get("/topic/$topicId")->body, "/summary/$summaryId"));
+$post('/admin/item/publish', ['csrf' => $token(), 'id' => (string) $summaryId]);
+$page = $get("/summary/$summaryId")->body;
+$check('published summary shows for students, escaped', str_contains($page, 'פסקה &lt;') && !str_contains($page, '<img src=x') && !str_contains($page, '<script>x') && !str_contains($page, '<script>x'));
+$check('summary isolates units', str_contains($page, '<bdi dir="ltr">5 V</bdi>'));
+$check('topic page lists the summary', str_contains($get("/topic/$topicId")->body, 'href="/summary/' . $summaryId . '"'));
+$check('edit link for a summary opens its editor', ($get('/admin/item?id=' . $summaryId)->headers['Location'] ?? '') === '/admin/summary?id=' . $summaryId
+    || ($app->handle(new Request('GET', '/admin/item', query: ['id' => (string) $summaryId], server: ['REMOTE_ADDR' => '10.0.0.1']))->headers['Location'] ?? '') === '/admin/summary?id=' . $summaryId);
+$sv = (int) $db->value('SELECT version FROM items WHERE id = ?', [$summaryId]);
+$post('/admin/summary', ['op' => 'publish', 'id' => (string) $summaryId, 'version' => (string) $sv, 'title' => 'סיכום מעודכן'] + $form);
+$check('editing a summary saves it', $db->value('SELECT title FROM items WHERE id = ?', [$summaryId]) === 'סיכום מעודכן');
+$staleSummary = $post('/admin/summary', ['op' => 'publish', 'id' => (string) $summaryId, 'version' => (string) $sv, 'title' => 'ישן'] + $form);
+$check('a stale summary edit warns instead of overwriting', str_contains($staleSummary->body, 'מישהו אחר שמר') && $db->value('SELECT title FROM items WHERE id = ?', [$summaryId]) === 'סיכום מעודכן');
+$post('/admin/summary', ['op' => 'force-publish', 'id' => (string) $summaryId, 'version' => (string) $sv, 'title' => 'ישן'] + $form);
+$check('teacher can still choose to overwrite', $db->value('SELECT title FROM items WHERE id = ?', [$summaryId]) === 'ישן');
+
 // --- Editing, ordering, hiding, recycle bin, grades and topics
 $deckId = (int) $db->value("SELECT MIN(id) FROM items WHERE type = 'deck' AND deleted_at IS NULL");
 $deckRow = static fn (): array => $db->one('SELECT * FROM items WHERE id = ?', [$deckId]);
