@@ -207,6 +207,13 @@ Paste box for game code; printable summaries; QR code per topic for the projecto
 
 At the owner's request, only a minimal working core was built first (2026-11-29). Continue from here.
 
+### Design rework: proposal (2026-12-02)
+
+The owner finds the current look ugly. `docs/design/plan.md` has the diagnosis, research with sources, three
+directions as real mockups (`docs/design/mockups/`, screenshots in `docs/design/screens/`, overview
+`docs/design/comparison.png`), a recommended design system (direction A), build stages with checks, and five
+decisions the owner must make. **Do not restyle the site until the owner has chosen.**
+
 ### Backup and restore, built on 2026-12-02 (198 PHP checks + 9 ZIP tests)
 
 - **"גיבוי"** in the admin nav (`/admin/backup`). Backup: the browser fetches `/admin/backup/content` (all grades, topics, items incl. drafts and bin, game sources, file metadata; never password, sessions or config) and each file from `/admin/backup/file?id=N`, builds an uncompressed ZIP with `assets/js/zip.js`, and downloads `savion-science-backup-YYYY-MM-DD.zip`. The download time is recorded (`settings.last_backup_at`).
