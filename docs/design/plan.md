@@ -5,9 +5,17 @@ Written 2026-12-02. Read with `docs/brief.md` §4 (language and design) and `doc
 
 ![Today vs three directions](comparison.png)
 
-The mockups are real pages: open `docs/design/mockups/a.html`, `b.html` or `c.html` from a checkout (they use the
-official logo and the site's own Rubik font from the repo). `python3 docs/design/mockups/build.py` rebuilds them from
-one shared content model, so the three differ only in design. Screens at 1280 and 390 px are in `docs/design/screens/`.
+The mockups are real pages (round 2, 2026-12-02): open `docs/design/mockups/a.html`, `b.html` or `c.html` from a
+checkout. They use the official logo file and load each direction's fonts from Google Fonts for comparison (the site
+itself will self-host the chosen font). `python3 docs/design/mockups/build.py` rebuilds them from one shared content
+model, so the three differ only in design. Screens at 1280 and 390 px are in `docs/design/screens/`. The owner also has
+a private showcase page with all screens at 2x, switchable by direction, page and device.
+
+Round 2 changed, after the owner asked for better: real typefaces per direction, a science-specific signature element
+in each, a "חדש באתר" card that previews real content (a drawn, labelled cell) instead of abstract circles, a richer
+topic page (game preview with the cell drawing, a slide that looks like a slide, a term box in the summary), and fixes
+found by checking every screen (label overlaps, a crowded slide on phones, grade ז stretched alone, one hover colour
+below 4.5:1).
 
 ## 1. What is wrong today
 
@@ -89,16 +97,19 @@ Sources were read through search results; the sites themselves could not be open
 
 ## 4. The options
 
-All three use the same content, layout skeleton and Rubik font, and every text/background pair was checked
-against WCAG AA with a script (all pass; the lowest text pair is 5.1:1, white on a hovered card in C). Screens: `docs/design/screens/`.
+All three use the same content and layout skeleton. Every text/background pair, including hover states and the
+labels on the drawing, was checked against WCAG AA with a script: all pass, the lowest is 5.03:1. Screens:
+`docs/design/screens/`.
 
 ### A. "מעבדה בהירה" (clear lab), recommended
 
 ![A home](screens/a-home-desktop.png)
 
 - White cards on a cool light grey; ink text; yellow only as a marker (current menu item, a highlighted word,
-  the current game module). Each topic gets a soft colour tile and its own icon (atom, cell, heart, bolt, book).
-- Type: Rubik 800 for headings, 400 for text at 17 px; clear scale (about 58 / 26 / 22 / 17 px on desktop, scaling down on phones).
+  the current game module).
+- **Signature:** each topic is a tile like an element in the periodic table: a number, a two-letter Hebrew symbol
+  (תא, חמ, אח, גף, חז), its own colour and icon.
+- Type: **Heebo** 800 for headings, 400 for text at 17 px; scale about 64 / 34 / 22 / 17 px on desktop.
 - Topic page: a header card with the topic colour, a row of jump links (משחק · מצגות · סיכומים · קישורים וקבצים),
   then each section as a card. Search sits in the header on desktop and in the hero.
 - **For:** calmest and most readable; closest to what research recommends for teens and to Khan Academy and
@@ -109,8 +120,10 @@ against WCAG AA with a script (all pass; the lowest text pair is 5.1:1, white on
 
 ![B home](screens/b-home-desktop.png)
 
-- Graph-paper background, a yellow header, thick black outlines with solid offset shadows, pastel "sticker" cards
-  tilted by half a degree, black labels on section titles.
+- **Signature:** a lab notebook. Graph-paper background, a yellow header, thick black outlines with solid offset
+  shadows, pastel cards, yellow index tabs on section titles, a strip of tape on the featured card, and short notes in
+  handwriting.
+- Type: **Secular One** for headings, **Assistant** for text, **Gveret Levin** (Hebrew handwriting) for notes only.
 - **For:** most character; feels made for students rather than for a ministry; the yellow and black come straight
   from the logo.
 - **Against:** busier: outlines and shadows everywhere compete with content; the tilt and grid can look
@@ -121,12 +134,12 @@ against WCAG AA with a script (all pass; the lowest text pair is 5.1:1, white on
 
 ![C home](screens/c-home-desktop.png)
 
-- Poster-like full-width blocks: a yellow hero, then one strong colour per grade (teal for ז, indigo for ח) with
-  yellow headings and white text; very large type.
+- **Signature:** poster-like full-width blocks: a yellow hero, then one strong colour per grade (teal for ז, indigo
+  for ח) with a giant outlined grade letter behind yellow headings and white text.
+- Type: **Fredoka** (rounded) for headings, **Rubik** for text.
 - **For:** strongest first impression; grades are unmistakable; high contrast reads well from the back of a class.
 - **Against:** a new grade needs a new strong colour (the admin must offer a choice); dark blocks make long
-  reading pages heavy, so summary pages must switch to white; card edges on the colour blocks are below 3:1
-  (2.3 to 2.8:1), which is allowed for cards named by their text but should be strengthened if chosen.
+  reading pages heavy, so summary pages must switch to white.
 
 ### Mixing
 
@@ -150,10 +163,9 @@ blocks on the home page only. Say which parts you like.
 | radius | 10 / 16 / 28 px | chips / cards / hero |
 | spacing | 4-px steps: 4, 8, 12, 16, 24, 32, 48 | |
 
-**Type:** Rubik (already self-hosted, Hebrew + Latin, variable 300–900). Body 17 px / 1.65; headings 800.
-Alternatives worth a side-by-side before building (not rendered here: the container could not download fonts):
-Heebo (Hebrew extension of Roboto, very clean), Assistant (pairs with Source Sans), Varela Round (softer, rounder).
-Changing font costs one more self-hosted file of about 30–40 KB; keep one family.
+**Type:** Heebo for A (Hebrew and Latin, variable weights; OFL). Body 17 px / 1.65; headings 800. It replaces Rubik,
+so the site still loads one family; the Hebrew and Latin subsets are self-hosted like Rubik today (about 30–40 KB
+each, to be measured).
 
 **Icons:** one set of inline SVG line icons (2 px stroke, rounded), drawn for this site, in a single PHP partial.
 Each topic stores an icon and colour chosen by the teacher from a short list (needs a small migration:
@@ -187,12 +199,12 @@ Each step is a separate commit; the site keeps working after every step.
 1. Direction: A, B, C, or a mix (say which parts).
 2. Topic colour and icon chosen by teachers in the admin, or fixed by the site? (Recommended: teachers choose from a short list.)
 3. Load games on "התחלת המשחק" instead of immediately? (Recommended: yes.)
-4. Keep Rubik, or compare Heebo / Assistant / Varela Round on a real page first?
-5. Hero wording ("לומדים מדעים, בקצב שלכם" is a placeholder).
+4. Hero wording ("לומדים מדעים, בקצב שלכם" is a placeholder).
 
 ## 8. Not verified
 
-- Only Rubik was rendered; the other fonts are suggestions from the research, not tested on screen.
+- Fonts were rendered from Google Fonts in Chromium; not checked on an iPhone or on Windows, where Hebrew
+  rendering differs a little.
 - The research pages could not be opened directly from this container; findings come from search summaries with
   links to the originals.
 - No students have seen the mockups; a five-minute look by two or three students would be worth more than any
