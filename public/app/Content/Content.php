@@ -53,6 +53,45 @@ final class Content
         return array_map(self::withDeck(...), $rows);
     }
 
+    /** Published links and files of a topic, with their stored data. @return list<array<string,mixed>> */
+    public function visibleResources(int $topicId): array
+    {
+        $rows = $this->db->all(
+            'SELECT i.id, i.type, i.title, i.data, f.mime, f.size FROM ' . self::JOINED . "
+             LEFT JOIN files f ON i.type = 'file' AND f.id = CAST(JSON_UNQUOTE(JSON_EXTRACT(i.data, '$.file_id')) AS UNSIGNED)
+             WHERE " . self::VISIBLE . " AND i.type IN ('link', 'file') AND i.topic_id = ? ORDER BY i.position, i.id",
+            [$topicId]
+        );
+        foreach ($rows as &$row) {
+            $row['data'] = json_decode((string) $row['data'], true) ?: [];
+        }
+        return $rows;
+    }
+
+    /** The stored file behind a file item, if a student (or, for drafts, a teacher) may see it. */
+    public function fileOfItem(int $itemId, bool $includeDrafts): ?int
+    {
+        $visible = $includeDrafts ? 'i.deleted_at IS NULL AND t.deleted_at IS NULL AND g.deleted_at IS NULL' : self::VISIBLE;
+        $data = $this->db->value('SELECT i.data FROM ' . self::JOINED . " WHERE $visible AND i.type = 'file' AND i.id = ?", [$itemId]);
+        if (!is_string($data)) {
+            return null;
+        }
+        $id = (int) ((json_decode($data, true) ?: [])['file_id'] ?? 0);
+        return $id > 0 ? $id : null;
+    }
+
+    /** A link or file item. @param array<string,mixed> $data url, or file_id */
+    public function addResource(int $topicId, string $type, string $title, array $data, bool $publish): int
+    {
+        $position = (int) $this->db->value('SELECT COALESCE(MAX(position), 0) + 1 FROM items WHERE topic_id = ?', [$topicId]);
+        $this->db->run(
+            "INSERT INTO items (topic_id, type, title, description, data, status, position, created_at, updated_at, published_at)
+             VALUES (?, ?, ?, '', ?, ?, ?, NOW(), NOW(), IF(? = 1, NOW(), NULL))",
+            [$topicId, $type === 'file' ? 'file' : 'link', $title, json_encode($data, JSON_THROW_ON_ERROR), $publish ? 'published' : 'draft', $position, $publish ? 1 : 0]
+        );
+        return $this->db->lastId();
+    }
+
     /** @return list<array<string,mixed>> published summaries of a topic, with their abstract */
     public function visibleSummaries(int $topicId): array
     {

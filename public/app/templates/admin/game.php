@@ -28,8 +28,7 @@
 </details>
 <form method="post" action="/admin/game" enctype="multipart/form-data" class="card" novalidate>
   <?= $csrf ?>
-  <label for="file">קובץ המשחק (HTML, עד 1MB)</label>
-  <input id="file" name="file" type="file" accept=".html,.htm,text/html">
+  <?php $fileLabel = 'קובץ המשחק (HTML, עד 1MB)'; $accept = '.html,.htm,text/html'; require __DIR__ . '/_file_input.php' ?>
   <label for="title">כותרת</label>
   <input id="title" name="title" type="text" maxlength="200" value="<?= e($gameTitle) ?>">
   <?php require __DIR__ . '/_topic_select.php' ?>

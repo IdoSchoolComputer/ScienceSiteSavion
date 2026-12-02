@@ -48,6 +48,12 @@ final class Config
         return $key;
     }
 
+    /** Where uploads and the private log live. Blocked from the web by .htaccess; never deployed over. */
+    public function uploadsDir(): string
+    {
+        return rtrim((string) ($this->values['uploads_dir'] ?? PUBLIC_DIR . '/uploads'), '/');
+    }
+
     /** Only a local development copy may serve the admin over plain HTTP. */
     public function requireHttps(): bool
     {

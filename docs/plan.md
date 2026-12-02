@@ -207,6 +207,16 @@ Paste box for game code; printable summaries; QR code per topic for the projecto
 
 At the owner's request, only a minimal working core was built first (2026-11-29). Continue from here.
 
+### Links and files, built on 2026-12-02 (155 automated checks)
+
+- **Admin "קישור או קובץ"** (`/admin/link`): title, topic, and either an `https://` link or one image (JPG, PNG, WEBP, GIF) or PDF, up to the smaller of 10 MB and PHP's upload limits. A Google Slides link is sent to "מצגת" instead. Publish or draft; edit (title, topic, link), hide, duplicate, reorder and bin like other items.
+- **Checks**: extension and real content must agree (magic bytes; no `fileinfo` needed); Hebrew errors for too big, wrong type, both or neither given. Stored as `uploads/files/<32 hex>.<ext>`, original name kept only for display (paths and direction marks removed). `uploads/.htaccess` (Require all denied) is created as a second guard; the main `.htaccess` already blocks `uploads/`.
+- **Serving**: `/file/N` (item ID) only for visible items, drafts for a signed-in teacher (no-store); `nosniff`; images with `default-src 'none'; sandbox`; PDFs keep the default policy so the browser viewer works. Students get no session.
+- **Topic page**: "קישורים וקבצים" section: images inline, PDFs with size, links open in a new tab with `noopener noreferrer`.
+- **Hebrew file picker** on the game and file forms (own "בחירת קובץ" button and "לא נבחר קובץ"), checked with an English-language browser.
+- Config gained optional `uploads_dir` (tests use a temporary folder).
+- **To verify on the live host**: PHP upload limits (the form shows the real limit), that `uploads/files` is created and blocked, PDF opening on phones.
+
 ### Summaries and Gemini prompts, built on 2026-12-02 (137 automated checks; on branch `claude/awesome-carson-rialhe`)
 
 - **Admin "סיכום"** (`/admin/summary`): step 1 copies a Hebrew Gemini prompt filled with grade, topic, length and level (menus update it by themselves; a button without JavaScript). Step 2, "ייבוא חכם", takes Gemini's whole reply. Also "כתיבת סיכום בלי Gemini".
@@ -216,7 +226,7 @@ At the owner's request, only a minimal working core was built first (2026-11-29)
 - `docs/gemini-formats.md` documents the format, what the reader tolerates and what it refuses to guess.
 - Checked in Chromium at iPhone size: copy button fills the clipboard, messy reply imports, problems show on the right card, published page renders `230 V`, `P = V · I`, `H₂O` correctly; no English text, no horizontal scroll, no script errors.
 - **Owner to do**: paste both copied prompts into real Gemini and send the replies (or problems) back, as the brief asks. Also check whether a teacher can get an `.html` file out of Gemini on a phone.
-- **Not built**: images inside summaries (needs uploads), the sample summary and sample game deletable in one click, search over summaries.
+- **Not built**: images inside summaries (uploads now exist; the editor needs an image block), the sample summary and sample game deletable in one click, search over summaries.
 
 ### Admin management, built on 2026-12-02 (97 automated checks; local only, not pushed or deployed)
 
@@ -266,7 +276,7 @@ Stage a leftovers
 
 Stage b leftovers
 - (Done 2026-12-02: edit, duplicate, hide/show, reorder with buttons, recycle bin, conflict warning, grades and topics manager.) Drag reorder still to do.
-- Links, images and PDF uploads; grade page; recently added; search; deck viewer page.
+- (Done: links, images and PDF uploads.) Grade page; recently added; search; deck viewer page.
 - Deck title auto-fill; message for Drive PowerPoint links; remember last grade as well as topic.
 - Timed phone-size deck add and a visual phone and desktop walk-through (not done).
 

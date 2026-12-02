@@ -104,7 +104,8 @@ $migrator->migrate();
 $check('migrating again changes nothing', (int) $db->value('SELECT COUNT(*) FROM items') === 4);
 
 // --- Login and permissions
-$config = new Config(['setup_key' => 'test-setup-key-0123456789', 'require_https' => false]);
+$uploadsDir = sys_get_temp_dir() . '/savion-test-uploads-' . bin2hex(random_bytes(4));
+$config = new Config(['setup_key' => 'test-setup-key-0123456789', 'require_https' => false, 'uploads_dir' => $uploadsDir]);
 $session = new ArraySession();
 $app = new App($config, $db, $session);
 $get = static fn (string $path) => $app->handle(new Request('GET', $path, server: ['REMOTE_ADDR' => '10.0.0.1']));
@@ -232,6 +233,57 @@ $check('a stale summary edit warns instead of overwriting', str_contains($staleS
 $post('/admin/summary', ['op' => 'force-publish', 'id' => (string) $summaryId, 'version' => (string) $sv, 'title' => 'ישן'] + $form);
 $check('teacher can still choose to overwrite', $db->value('SELECT title FROM items WHERE id = ?', [$summaryId]) === 'ישן');
 
+// --- Links and files
+$resource = static function (array $fields, ?array $file = null) use ($app, $token, $topicId): \App\Http\Response {
+    $files = [];
+    if ($file !== null) {
+        $tmp = tempnam(sys_get_temp_dir(), 'up');
+        file_put_contents($tmp, $file[1]);
+        $files = ['file' => ['name' => $file[0], 'tmp_name' => $tmp, 'error' => UPLOAD_ERR_OK, 'size' => strlen($file[1])]];
+    }
+    $fields += ['csrf' => $token(), 'title' => 'משאב', 'topic' => (string) $topicId, 'url' => '', 'action' => 'publish'];
+    return $app->handle(new Request('POST', '/admin/link', post: $fields, server: ['REMOTE_ADDR' => '10.0.0.1'], files: $files));
+};
+$resources = static fn (): int => (int) $db->value("SELECT COUNT(*) FROM items WHERE type IN ('link', 'file')");
+$png = "\x89PNG\r\n\x1A\n" . str_repeat("\0", 32);
+$check('link form opens', $get('/admin/link')->status === 200 && str_contains($get('/admin/link')->body, 'בחירת קובץ'));
+foreach (['javascript:alert(1)', 'http://example.com', 'https://user:pw@example.com', 'example.com'] as $bad) {
+    $resource(['url' => $bad]);
+}
+$check('only plain https links are accepted', $resources() === 0);
+$check('a Slides link is sent to the deck form', str_contains($resource(['url' => "$base/d/$id/edit"])->body, 'הוסיפו אותו מ&quot;מצגת&quot;') && $resources() === 0);
+$resource(['url' => 'https://example.com/a?b=1&c="x"', 'title' => 'אתר <b>']);
+$linkId = (int) $db->value("SELECT MAX(id) FROM items WHERE type = 'link'");
+$topicBody = $get("/topic/$topicId")->body;
+$check('published link shows on the topic page, escaped', str_contains($topicBody, 'href="https://example.com/a?b=1&amp;c=&quot;x&quot;"') && str_contains($topicBody, 'noopener noreferrer') && !str_contains($topicBody, 'אתר <b>'));
+$resource(['title' => 'תמונה'], ['a.png', "<?php echo 'x'; ?>"]);
+$check('a PHP file named .png is refused', $resources() === 1 && count(glob($uploadsDir . '/files/*') ?: []) === 0);
+$resource(['title' => 'תמונה'], ['a.pdf', $png]);
+$check('content must match the file name', $resources() === 1);
+$resource(['title' => 'תמונה'], ['a.html', '<html>']);
+$check('other types are refused', $resources() === 1);
+$check('link and file together are refused', str_contains($resource(['url' => 'https://example.com'], ['a.png', $png])->body, 'לא את שניהם'));
+$resource(['title' => 'תמונה', 'action' => 'draft'], ["../../תמונה\u{202E}.png", $png]);
+$fileItem = (int) $db->value("SELECT MAX(id) FROM items WHERE type = 'file'");
+$stored = $db->one('SELECT * FROM files ORDER BY id DESC LIMIT 1');
+$check('file is saved under a random name, outside the web', $stored !== null && preg_match('/^[0-9a-f]{32}\.png$/', $stored['stored_name']) === 1
+    && is_file($uploadsDir . '/files/' . $stored['stored_name']) && is_file($uploadsDir . '/.htaccess'));
+$check('original name is kept without paths or direction marks', $stored['original_name'] === 'תמונה.png');
+$student = static fn (string $path) => (new App($config, $db, new ArraySession()))->handle(new Request('GET', $path, server: ['REMOTE_ADDR' => '10.0.0.5']));
+$check('students cannot open a draft file', $student("/file/$fileItem")->status === 404);
+$check('a teacher can preview a draft file', $get("/file/$fileItem")->status === 200 && ($get("/file/$fileItem")->headers['Cache-Control'] ?? '') === 'no-store');
+$post('/admin/item/publish', ['csrf' => $token(), 'id' => (string) $fileItem]);
+$served = $student("/file/$fileItem");
+$check('published file is served with its type, nosniff and a locked policy', $served->status === 200 && $served->body === $png
+    && $served->headers['Content-Type'] === 'image/png' && ($served->headers['X-Content-Type-Options'] ?? '') === 'nosniff'
+    && str_contains($served->headers['Content-Security-Policy'] ?? '', 'sandbox'));
+$check('topic page shows the image', str_contains($get("/topic/$topicId")->body, 'src="/file/' . $fileItem . '"'));
+$check('a deck item is not served as a file', $get('/file/' . $deckIdForFiles = (int) $db->value("SELECT MIN(id) FROM items WHERE type = 'deck'"))->status === 404);
+$post('/admin/item/delete', ['csrf' => $token(), 'id' => (string) $fileItem]);
+$check('deleted file is not served', $student("/file/$fileItem")->status === 404 && $get("/file/$fileItem")->status === 404);
+$check('file upload needs CSRF', $resource(['csrf' => 'bad', 'title' => 'x'], ['b.png', $png])->status === 403);
+$check('uploads folder is blocked in .htaccess', str_contains((string) file_get_contents(dirname(__DIR__) . '/public/.htaccess'), 'RewriteRule ^(app|config|uploads)(/|$) - [F,L]'));
+
 // --- Editing, ordering, hiding, recycle bin, grades and topics
 $deckId = (int) $db->value("SELECT MIN(id) FROM items WHERE type = 'deck' AND deleted_at IS NULL");
 $deckRow = static fn (): array => $db->one('SELECT * FROM items WHERE id = ?', [$deckId]);
@@ -338,6 +390,11 @@ $secretConfig = new Config(['db' => ['user' => 'dbuser', 'password' => 's3cret-p
 $logged = ErrorLog::describe(new PDOException("Access denied for user 'dbuser'@'10.1.1.1' s3cret-pass"), $secretConfig);
 $check('log hides config values', !str_contains($logged, 'dbuser') && !str_contains($logged, 's3cret') && str_contains($logged, 'Access denied'));
 $check('log withholds parse messages', !str_contains(ErrorLog::describe(new ParseError('unexpected s3cret'), null), 's3cret'));
+
+array_map('unlink', glob($uploadsDir . '/files/*') ?: []);
+@rmdir($uploadsDir . '/files');
+@unlink($uploadsDir . '/.htaccess');
+@rmdir($uploadsDir);
 
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

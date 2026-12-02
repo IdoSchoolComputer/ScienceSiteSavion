@@ -65,3 +65,9 @@ function text_with_ltr(string $text): string
     }
     return $out . e(substr($text, $offset));
 }
+
+/** "2.4MB" or "350KB", for file lists. */
+function file_size_text(int $bytes): string
+{
+    return $bytes >= 1048576 ? round($bytes / 1048576, 1) . 'MB' : max(1, (int) round($bytes / 1024)) . 'KB';
+}

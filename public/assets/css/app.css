@@ -165,3 +165,20 @@ textarea.prompt { font-size: .9rem; background: var(--bg); }
 .summary-tile small { font-weight: 400; font-size: .95rem; color: var(--muted); }
 #summaries { margin-top: 2rem; }
 @media print { .top, .quick, .crumbs, .btn { display: none; } }
+
+/* Links and files */
+.label { display: block; margin-block: .75rem .25rem; font-weight: 600; }
+.file-picker { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: 0; padding: .6rem; border: 1px dashed #767676; border-radius: .6rem; background: #fff; font-weight: 400; cursor: pointer; }
+.file-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.file-input:focus-visible + .btn { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+.file-name { color: var(--muted); overflow-wrap: anywhere; }
+.or { margin: 1rem 0 0; font-weight: 700; text-align: center; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#resources { margin-top: 2rem; }
+.resources { display: grid; gap: .6rem; padding: 0; list-style: none; }
+.resources > li > a { display: block; padding: .8rem 1rem; background: var(--card); border: 1px solid var(--line); border-radius: .75rem; font-weight: 600; text-decoration: none; }
+.resources > li > a:hover { background: var(--yellow-soft); }
+.resources small { color: var(--muted); font-weight: 400; }
+.resource-image figure { margin: 0; padding: .75rem; background: var(--card); border: 1px solid var(--line); border-radius: .75rem; }
+.resource-image img { display: block; max-width: 100%; height: auto; max-height: 70vh; margin-inline: auto; border-radius: .5rem; }
+.resource-image figcaption { margin-top: .5rem; font-weight: 600; }

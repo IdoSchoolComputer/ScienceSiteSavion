@@ -28,6 +28,14 @@
     }
   });
 
+  // Hebrew file name next to our own "בחירת קובץ" button.
+  Array.prototype.forEach.call(document.querySelectorAll('.file-input'), function (input) {
+    var name = input.parentNode.querySelector('.file-name');
+    input.addEventListener('change', function () {
+      name.textContent = input.files && input.files.length ? input.files[0].name : name.getAttribute('data-empty');
+    });
+  });
+
   Array.prototype.forEach.call(document.querySelectorAll('form[data-autosubmit]'), function (form) {
     Array.prototype.forEach.call(form.querySelectorAll('.js-hide'), function (el) { el.hidden = true; });
     form.addEventListener('change', function () { form.submit(); });

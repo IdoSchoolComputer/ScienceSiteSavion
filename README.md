@@ -28,7 +28,8 @@ Full detail: `docs/plan.md`, section "Status".
 | HTML games: upload, sandboxed player, inline on topic pages, shared progress, fullscreen | Built and tested locally, not yet deployed |
 | Gemini prompts for summaries and games ("העתקת הנחיה ל-Gemini") | Built and tested locally, not yet tried in real Gemini |
 | Summaries with Gemini import ("ייבוא חכם"), card editor, student summary pages | Built and tested locally, not yet deployed |
-| Drag reorder, links and files, search, backup and restore, teacher guide | Planned |
+| Admin "קישור או קובץ": https links, image and PDF uploads served through PHP | Built and tested locally, not yet deployed |
+| Drag reorder, search, backup and restore, teacher guide | Planned |
 | GitHub Actions test and FTPS deploy workflows | Written; deploy not yet run (needs the FTP secrets) |
 
 ## How teachers use Gemini (the design)
@@ -116,6 +117,7 @@ public/                 uploaded to htdocs/ on the host
   app/Auth/             sessions, login, CSRF, rate limit
   app/Content/          grades, topics, items; student pages read only visible content
   app/Slides/           Google Slides link parsing and embed URLs
+  app/Files/            image and PDF uploads (stored in uploads/files, served by PHP)
   app/Games/            game upload checks
   app/Summaries/        Gemini prompts and the summary reader (format: docs/gemini-formats.md)
   app/migrations/       numbered, additive, run automatically on the first request

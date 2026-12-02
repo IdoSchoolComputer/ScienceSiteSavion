@@ -9,6 +9,7 @@ use App\Auth\RateLimiter;
 use App\Auth\Session;
 use App\Content\Content;
 use App\Db\Database;
+use App\Files\FileStore;
 use App\Games\GameCheck;
 use App\Http\Request;
 use App\Http\Response;
@@ -23,12 +24,14 @@ final class App
     private Auth $auth;
     private Csrf $csrf;
     private Content $content;
+    private FileStore $files;
 
     public function __construct(private Config $config, Database $db, private Session $session)
     {
         $this->auth = new Auth(new Settings($db), $session, new RateLimiter($db), $config);
         $this->csrf = new Csrf($session);
         $this->content = new Content($db);
+        $this->files = new FileStore($db, $config->uploadsDir());
     }
 
     public function handle(Request $request): Response
@@ -57,8 +60,17 @@ final class App
                     'topic' => $topic,
                     'decks' => $this->content->visibleDecks((int) $match[1]),
                     'summaries' => $this->content->visibleSummaries((int) $match[1]),
+                    'resources' => $this->content->visibleResources((int) $match[1]),
                     'games' => $this->games((int) $match[1]),
                 ]);
+            }
+        }
+        if (preg_match('#^/file/(\d{1,9})$#', $request->path, $match)) {
+            $teacher = $this->session->exists() && $this->auth->isSetUp() && $this->auth->check();
+            $fileId = $this->content->fileOfItem((int) $match[1], $teacher);
+            $file = $fileId === null ? null : $this->files->find($fileId);
+            if ($file !== null) {
+                return $this->sendFile($file, $teacher);
             }
         }
         if (preg_match('#^/summary/(\d{1,9})$#', $request->path, $match)) {
@@ -124,7 +136,7 @@ final class App
             return $this->notFound();
         }
         if ($request->isPost() && $request->post === [] && (int) ($request->server['CONTENT_LENGTH'] ?? 0) > 0) {
-            return $this->message('הקובץ גדול מדי', 'השרת לא קיבל את הקובץ. נסו קובץ קטן יותר (עד 1MB).', 413);
+            return $this->message('הקובץ גדול מדי', 'השרת לא קיבל את הקובץ. משחק: עד 1MB. תמונה או PDF: עד ' . FileStore::maxText() . '.', 413);
         }
         if ($request->isPost() && !$this->csrf->isValid($request->input(Csrf::FIELD))) {
             return $this->message('הטופס פג תוקף', 'חזרו לדף הקודם, רעננו אותו ונסו שוב.', 403);
@@ -151,6 +163,7 @@ final class App
                 '/admin/game' => $this->gameForm($request),
                 '/admin/item' => $this->itemForm($request),
                 '/admin/summary' => $this->summaryForm($request),
+                '/admin/link' => $this->linkForm($request),
                 '/admin/structure' => $this->structurePage(),
                 '/admin/bin' => $this->adminPage('admin/bin', ['title' => 'סל המחזור', 'bin' => $this->content->recycleBin(), 'flash' => $this->flash()]),
                 default => $this->notFound(),
@@ -170,6 +183,8 @@ final class App
                 return $this->itemForm($request);
             case '/admin/summary':
                 return $this->summaryForm($request);
+            case '/admin/link':
+                return $this->linkForm($request);
             case '/admin/grade':
                 return $this->gradeForm($request);
             case '/admin/topic/edit':
@@ -250,7 +265,11 @@ final class App
         $form = [
             'title' => $item['title'],
             'topic' => (int) $item['topic_id'],
-            'link' => $item['type'] === 'deck' ? $item['deck']->openUrl() : '',
+            'link' => match ($item['type']) {
+                'deck' => $item['deck']->openUrl(),
+                'link' => (string) ($item['data']['url'] ?? ''),
+                default => '',
+            },
             'group' => (string) ($item['data']['group'] ?? ''),
             'version' => (int) $item['version'],
         ];
@@ -278,6 +297,14 @@ final class App
                     $errors[] = 'זה לא קישור למצגת של Google. פתחו את המצגת, העתיקו את הקישור והדביקו כאן.';
                 } else {
                     $data = ['slides_id' => $deck->id, 'published' => $deck->published];
+                }
+            }
+            if ($item['type'] === 'link') {
+                $url = self::httpsLink($form['link']);
+                if ($url === null) {
+                    $errors[] = 'כתבו קישור מלא שמתחיל ב-https://';
+                } else {
+                    $data = ['url' => $url];
                 }
             }
             if ($item['type'] === 'game') {
@@ -508,6 +535,90 @@ final class App
             }
         }
         return $first ?? ['id' => 0, 'grade' => '', 'topic' => ''];
+    }
+
+    /** "קישור או קובץ": a title, a topic, and either an https link or one image or PDF. */
+    private function linkForm(Request $request): Response
+    {
+        $title = trim($request->input('title'));
+        $url = trim($request->input('url'));
+        $topicId = (int) ($request->isPost() ? $request->input('topic') : $this->session->get('last_topic'));
+        $errors = [];
+        if ($request->isPost()) {
+            $upload = $request->file('file');
+            if ($title === '' || mb_strlen($title) > 200) {
+                $errors[] = 'כתבו כותרת של עד 200 תווים.';
+            }
+            if (!$this->content->topicExists($topicId)) {
+                $errors[] = 'בחרו נושא.';
+            }
+            if ($upload === null && $url === '') {
+                $errors[] = 'הדביקו קישור או בחרו קובץ.';
+            } elseif ($upload !== null && $url !== '') {
+                $errors[] = 'בחרו קישור או קובץ, לא את שניהם. כדי להוסיף את שניהם, הוסיפו אותם בנפרד.';
+            } elseif ($url !== '' && self::httpsLink($url) === null) {
+                $errors[] = 'כתבו קישור מלא שמתחיל ב-https://';
+            } elseif ($url !== '' && SlidesLink::parse($url) !== null) {
+                $errors[] = 'זה קישור למצגת של Google. הוסיפו אותו מ"מצגת", ואז התלמידים יראו את המצגת בתוך האתר.';
+            }
+            $action = $request->input('action');
+            if ($errors === [] && ($action === 'publish' || $action === 'draft')) {
+                if ($upload !== null) {
+                    $stored = $this->files->store($upload);
+                    if (isset($stored['error'])) {
+                        $errors[] = $stored['error'];
+                    } else {
+                        $id = $this->content->addResource($topicId, 'file', $title, ['file_id' => $stored['id']], $action === 'publish');
+                    }
+                } else {
+                    $id = $this->content->addResource($topicId, 'link', $title, ['url' => self::httpsLink($url)], $action === 'publish');
+                }
+                if (isset($id)) {
+                    $this->session->set('last_topic', $topicId);
+                    $this->session->set('flash', [$action === 'publish' ? 'נוסף לאתר.' : 'נשמר כטיוטה. התלמידים עוד לא רואים אותו.']);
+                    return Response::redirect('/admin#item-' . $id);
+                }
+            }
+        }
+        return $this->adminPage('admin/link', [
+            'title' => 'קישור או קובץ',
+            'grades' => $this->content->adminTree(),
+            'linkTitle' => $title,
+            'url' => $url,
+            'topicId' => $topicId,
+            'errors' => $errors,
+            'maxText' => FileStore::maxText(),
+        ]);
+    }
+
+    /** An https address without a user name or password, or null. */
+    private static function httpsLink(string $url): ?string
+    {
+        $url = trim((string) preg_replace('/[\x{200B}-\x{200F}\x{202A}-\x{202E}\x{2066}-\x{2069}\x{FEFF}]/u', '', $url));
+        $parts = parse_url($url);
+        if (
+            strlen($url) > 2000 || !is_array($parts) || strtolower($parts['scheme'] ?? '') !== 'https'
+            || ($parts['host'] ?? '') === '' || isset($parts['user']) || isset($parts['pass']) || preg_match('/\s/', $url)
+        ) {
+            return null;
+        }
+        return $url;
+    }
+
+    /** @param array{path:string,mime:string,name:string,size:int} $file */
+    private function sendFile(array $file, bool $teacher): Response
+    {
+        $extension = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif', 'application/pdf' => 'pdf'][$file['mime']];
+        $response = new Response((string) file_get_contents($file['path']), 200, [
+            'Content-Type' => $file['mime'],
+            'Content-Disposition' => "inline; filename=\"file.$extension\"; filename*=UTF-8''" . rawurlencode($file['name']),
+            'Cache-Control' => $teacher ? 'no-store' : 'public, max-age=3600',
+        ]);
+        // Images get a policy that runs nothing; a PDF keeps the default policy so the browser's viewer works.
+        if ($file['mime'] !== 'application/pdf') {
+            $response->headers['Content-Security-Policy'] = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox";
+        }
+        return $response;
     }
 
     private function structurePage(array $errors = []): Response

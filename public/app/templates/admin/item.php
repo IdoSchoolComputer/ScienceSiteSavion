@@ -27,6 +27,12 @@
     <input id="link" name="link" type="url" dir="ltr" value="<?= e($form['link']) ?>">
     <h2>המצגת השמורה</h2>
     <iframe class="deck" src="<?= e($item['deck']->embedUrl()) ?>" title="<?= e($item['title']) ?>" loading="lazy" allowfullscreen></iframe>
+  <?php elseif ($item['type'] === 'link'): ?>
+    <label for="link">קישור (מתחיל ב-https://)</label>
+    <input id="link" name="link" type="url" dir="ltr" value="<?= e($form['link']) ?>">
+  <?php elseif ($item['type'] === 'file'): ?>
+    <p><a href="/file/<?= (int) $item['id'] ?>" target="_blank" rel="noopener">פתיחת הקובץ</a></p>
+    <p class="hint">כדי להחליף את הקובץ, הוסיפו אותו מחדש מ"קישור או קובץ" והעבירו את הישן לסל המחזור.</p>
   <?php elseif ($item['type'] === 'game'): ?>
     <label for="group">קבוצת התקדמות (אנגלית, לא חובה)</label>
     <input id="group" name="group" type="text" dir="ltr" maxlength="40" value="<?= e($form['group']) ?>">
