@@ -284,6 +284,26 @@ $check('deleted file is not served', $student("/file/$fileItem")->status === 404
 $check('file upload needs CSRF', $resource(['csrf' => 'bad', 'title' => 'x'], ['b.png', $png])->status === 403);
 $check('uploads folder is blocked in .htaccess', str_contains((string) file_get_contents(dirname(__DIR__) . '/public/.htaccess'), 'RewriteRule ^(app|config|uploads)(/|$) - [F,L]'));
 
+// --- Search, recently added, grade page
+$search = static fn (string $q) => $app->handle(new Request('GET', '/search', query: ['q' => $q], server: ['REMOTE_ADDR' => '10.0.0.1']))->body;
+$searchItems = static fn (string $q): array => array_column((new \App\Content\Content($db))->search($q)['items'], 'id');
+$check('search finds a topic by name', str_contains($search('התא'), 'href="/topic/'));
+$check('search finds words inside summary text', in_array($summaryId, $searchItems('מושג הסבר'), true));
+$check('search needs every word', $searchItems('מושג מילהשלאקיימת') === []);
+$check('search treats % and _ as plain text', $searchItems('%%') === [] && $searchItems('__') === []);
+$draftSummary = (int) $db->value("SELECT id FROM items WHERE type = 'summary' LIMIT 1");
+$db->run("UPDATE items SET status = 'draft' WHERE id = ?", [$draftSummary]);
+$check('search hides draft summaries', !in_array($draftSummary, $searchItems('מושג הסבר'), true));
+$db->run("UPDATE items SET status = 'published' WHERE id = ?", [$draftSummary]);
+$check('search page escapes the query', str_contains($search('<b>x'), '&lt;b&gt;x') && !str_contains($search('<b>x'), '<b>x'));
+$check('empty search explains what to do', str_contains($search(''), 'כתבו מילה'));
+$home = $get('/')->body;
+$check('home lists recently added materials with a search box', str_contains($home, 'נוספו לאחרונה') && str_contains($home, 'href="/summary/' . $summaryId . '"') && str_contains($home, 'action="/search"'));
+$gradeId = (int) $db->value('SELECT grade_id FROM topics WHERE id = ?', [$topicId]);
+$check('grade page lists its topics', str_contains($get("/grade/$gradeId")->body, 'href="/topic/' . $topicId . '"'));
+$check('topic breadcrumb links to its grade', str_contains($get("/topic/$topicId")->body, 'href="/grade/' . $gradeId . '"'));
+$check('unknown grade is not found', $get('/grade/999999')->status === 404);
+
 // --- Editing, ordering, hiding, recycle bin, grades and topics
 $deckId = (int) $db->value("SELECT MIN(id) FROM items WHERE type = 'deck' AND deleted_at IS NULL");
 $deckRow = static fn (): array => $db->one('SELECT * FROM items WHERE id = ?', [$deckId]);

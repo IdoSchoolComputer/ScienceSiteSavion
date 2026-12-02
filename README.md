@@ -29,7 +29,8 @@ Full detail: `docs/plan.md`, section "Status".
 | Gemini prompts for summaries and games ("העתקת הנחיה ל-Gemini") | Built and tested locally, not yet tried in real Gemini |
 | Summaries with Gemini import ("ייבוא חכם"), card editor, student summary pages | Built and tested locally, not yet deployed |
 | Admin "קישור או קובץ": https links, image and PDF uploads served through PHP | Built and tested locally, not yet deployed |
-| Drag reorder, search, backup and restore, teacher guide | Planned |
+| Student search, "נוספו לאחרונה", grade pages | Built and tested locally, not yet deployed |
+| Drag reorder, backup and restore, teacher guide | Planned |
 | GitHub Actions test and FTPS deploy workflows | Written; deploy not yet run (needs the FTP secrets) |
 
 ## How teachers use Gemini (the design)

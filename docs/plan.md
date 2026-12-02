@@ -207,6 +207,12 @@ Paste box for game code; printable summaries; QR code per topic for the projecto
 
 At the owner's request, only a minimal working core was built first (2026-11-29). Continue from here.
 
+### Search, recently added, grade pages, built on 2026-12-02 (166 automated checks)
+
+- Home: search box in the hero and a "נוספו לאחרונה" list (6 newest published materials). Grade headings link to `/grade/N`, which lists the grade's topics; topic breadcrumbs link there too.
+- `/search?q=`: every word (2+ letters, up to 6) must appear in the title, topic, grade or summary text; `%` and `_` are literal. Results: matching topics, then materials with grade and topic. Only visible content; drafts never appear. Checked at phone and desktop size, no cookies set for visitors.
+- Item data JSON is now stored with Hebrew unescaped (so summary text is searchable). Older rows written with `\u` escapes are still read correctly but their summary text is not searchable until saved again (only the local test data had any).
+
 ### Links and files, built on 2026-12-02 (155 automated checks)
 
 - **Admin "קישור או קובץ"** (`/admin/link`): title, topic, and either an `https://` link or one image (JPG, PNG, WEBP, GIF) or PDF, up to the smaller of 10 MB and PHP's upload limits. A Google Slides link is sent to "מצגת" instead. Publish or draft; edit (title, topic, link), hide, duplicate, reorder and bin like other items.
@@ -276,7 +282,7 @@ Stage a leftovers
 
 Stage b leftovers
 - (Done 2026-12-02: edit, duplicate, hide/show, reorder with buttons, recycle bin, conflict warning, grades and topics manager.) Drag reorder still to do.
-- (Done: links, images and PDF uploads.) Grade page; recently added; search; deck viewer page.
+- (Done: links, images and PDF uploads, grade page, recently added, search.) Deck viewer page.
 - Deck title auto-fill; message for Drive PowerPoint links; remember last grade as well as topic.
 - Timed phone-size deck add and a visual phone and desktop walk-through (not done).
 

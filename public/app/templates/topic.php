@@ -1,4 +1,4 @@
-<nav class="crumbs" aria-label="מיקום באתר"><a href="/">דף הבית</a> <span aria-hidden="true">›</span> <?= e($topic['grade_name']) ?></nav>
+<nav class="crumbs" aria-label="מיקום באתר"><a href="/">דף הבית</a> <span aria-hidden="true">›</span> <a href="/grade/<?= (int) $topic['grade_id'] ?>"><?= e($topic['grade_name']) ?></a></nav>
 <h1 class="page-title"><?= e($topic['name']) ?></h1>
 <?php if ($games === [] && $decks === [] && $summaries === [] && $resources === []): ?>
   <p class="empty">עוד לא הוספו חומרים לנושא הזה. כדאי לחזור בקרוב.</p>

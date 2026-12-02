@@ -50,7 +50,17 @@ final class App
             return $this->notFound();
         }
         if ($request->path === '/') {
-            return $this->page('home', ['title' => 'מדעים סביון', 'grades' => $this->content->tree(), 'isHome' => true]);
+            return $this->page('home', ['title' => 'מדעים סביון', 'grades' => $this->content->tree(), 'recent' => $this->content->recent(), 'isHome' => true]);
+        }
+        if ($request->path === '/search') {
+            $query = is_string($request->query['q'] ?? null) ? mb_substr(trim($request->query['q']), 0, 100) : '';
+            return $this->page('search', ['title' => $query === '' ? 'חיפוש' : 'חיפוש: ' . $query, 'query' => $query, 'results' => $this->content->search($query)]);
+        }
+        if (preg_match('#^/grade/(\d{1,9})$#', $request->path, $match)) {
+            $grade = $this->content->visibleGrade((int) $match[1]);
+            if ($grade !== null) {
+                return $this->page('grade', ['title' => $grade['name'], 'grade' => $grade]);
+            }
         }
         if (preg_match('#^/topic/(\d{1,9})$#', $request->path, $match)) {
             $topic = $this->content->visibleTopic((int) $match[1]);
