@@ -330,7 +330,7 @@ Stage e
 - Deploy workflow run 46842636186, started by hand from `main` at commit 98e388c. Tests passed (PHP and JS), then FTPS to `ftpupload.net:21` worked from GitHub's servers: 75 files uploaded in about 45 s, nothing deleted, `config/` and `uploads/` not touched. The sync state file is `htdocs/.ftp-deploy-sync-state.json` (blocked by `.htaccess`); later deploys upload only changes.
 - Now live: everything up to 98e388c: games, admin management, summaries and Gemini import, links and files, search, recently added and grade pages, password change, teacher guide, backup and restore, and the fix that keeps student game pages free of sessions. Migration 003 (restore staging tables, additive) runs on the first request.
 - The owner confirmed the site works after the deploy. Not yet checked live one by one: the new features above, game upload limits (module 1, 453 KB, first), file uploads, backup and restore on the host, phone and school network.
-- Next deploys: Actions → Deploy → Run workflow on `main`. GitHub warns that the pinned `actions/checkout` (v4.2.2) runs on deprecated Node 20; update the pin when convenient.
+- Next deploys: Actions → Deploy → Run workflow on `main`. `actions/checkout` is pinned by commit to v7.0.1 (Node 24), without saved Git credentials.
 
 ### 2026-11-29, by hand through the File Manager
 
