@@ -281,7 +281,7 @@ Stage e
 - Seen live: HTTPS, rewrite rules, Hebrew error page, CSS and fonts, long cache headers, `app/` and `config/` blocked. Not yet verified: database connection, migrations, setup, login, decks (all need the owner's config), PHP version, InnoDB.
 - Blocked and unknown pages: a blocked path redirects to the host's own (English) error page.
 - The host's placeholder `htdocs/index2.html` is still there (English; owner may delete it).
-- Last recorded on the live host: code up to commit 94243c4. GitHub `main` is now ahead (games and docs, up to a63982f); the games are not deployed. FTP deploy workflow not set up.
+- Last recorded on the live host: code up to commit 94243c4. GitHub `main` is now ahead (games and docs, up to a63982f); the games are not deployed. FTP deploy workflow written on 2026-12-02 (`.github/workflows/test.yml`, `deploy.yml`: manual, FTPS, excludes `config/**` and `uploads/**`, action pinned by commit to v4.4.0); not yet run, needs the owner's GitHub Secrets `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`.
 - Fixed on the live host: `app/Config.php` had been left out by a case-insensitive ignore rule. A private log (`uploads/private/errors.log`) was added.
 - Verified live (2026-11-29): database connection, migrations, seed, home page, all five topic pages, a deck rendering, redirect to setup. Still to verify live: setup, login, adding content, PHP version, InnoDB, signed-out and school-network deck access, phone.
 - Added: quick links bar, the official logo (`assets/logo.webp`, 170x150, white background) with browser icons, and a palette taken from it. A higher-resolution logo would look sharper on a projector.
