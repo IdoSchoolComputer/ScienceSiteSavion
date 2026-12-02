@@ -209,12 +209,12 @@ Live: everything on `main` up to 98e388c, deployed 2026-12-02 by the GitHub Acti
 
 At the owner's request, only a minimal working core was built first (2026-11-29). Continue from here.
 
-### Design rework: proposal (2026-12-02)
+### Design rework (2026-12-02)
 
-The owner finds the current look ugly. `docs/design/plan.md` has the diagnosis, research with sources, three
-directions as real mockups (`docs/design/mockups/`, screenshots in `docs/design/screens/`, overview
-`docs/design/comparison.png`), a recommended design system (direction A), build stages with checks, and five
-decisions the owner must make. **Do not restyle the site until the owner has chosen.**
+The owner finds the current look ugly. `docs/design/plan.md` has the diagnosis, research with sources, mockups
+(`docs/design/mockups/`, screenshots in `docs/design/screens/`), a design system outline and build stages.
+The owner chose direction B, "מחברת מעבדה", and asked for a stronger version; round 3 offers B1 (lab journal,
+recommended), B2 (sticker album) and B3 (index cards). **Do not restyle the site until the owner picks one.**
 
 ### Backup and restore, built on 2026-12-02 (198 PHP checks + 9 ZIP tests)
 

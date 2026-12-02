@@ -15,6 +15,7 @@ img { max-width: 100%; }
 h1, h2, h3, p { margin: 0; } h1, h2, h3 { line-height: 1.15; text-wrap: balance; }
 ul { list-style: none; margin: 0; padding: 0; }
 input, button { font: inherit; color: inherit; }
+.binding, .ruler, .tape, .stamp, .entry, .hole, .margin-note, .scribble { display: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ic { width: 1.25em; height: 1.25em; flex: none; vertical-align: -.25em; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -187,18 +188,20 @@ h1, h2, h3, .brand-text strong, .el-sym, .slide-title, .featured-body strong, .t
     <form class="search mini" role="search"><label class="sr" for="q-h">חיפוש באתר</label><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q-h" type="search" placeholder="חיפוש באתר"></form>
     <a class="teacher" href="#"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>כניסת מורים</span></a>
   </div>
+  <div class="binding" aria-hidden="true"></div><div class="ruler" aria-hidden="true"></div>
 </header>
 <main class="page home">
   <section class="hero">
     <div class="hero-in">
       <div class="hero-text">
         <p class="eyebrow">אתר המדעים של חט״ב סביון</p>
-        <h1>לומדים מדעים, <span class="mark">בקצב שלכם</span></h1>
+        <h1>לומדים מדעים, <span class="mark">בקצב שלכם<svg class="scribble" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path d="M4 14c40-8 90-10 140-7s100 6 152-4"/><path d="M20 18c50-6 120-7 190-4"/></svg></span></h1>
         <p class="lead">מצגות, משחקים וסיכומים לחזרה ולמידה. בוחרים כיתה ונושא, ומתחילים.</p>
         <form class="search big" role="search"><label class="sr" for="hq">חיפוש באתר</label><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="hq" type="search" placeholder="מה תרצו ללמוד?"><button type="button">חיפוש</button></form>
         <p class="note-hand" aria-hidden="true">אפשר לחפש גם "תא" או "חשמל" ←</p>
       </div>
       <a class="featured" href="#">
+        <span class="tape tape-1" aria-hidden="true"></span><span class="tape tape-2" aria-hidden="true"></span><span class="stamp" aria-hidden="true">חדש!</span>
         <span class="featured-label"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18"/></svg> חדש באתר</span>
         <span class="featured-art"><svg class="cell-art" viewBox="0 0 400 260" role="img" aria-label="איור של תא">
   <path class="membrane" d="M200 18c104 0 178 46 178 112s-74 112-178 112S22 196 22 130 96 18 200 18z"/>
@@ -219,10 +222,10 @@ h1, h2, h3, .brand-text strong, .el-sym, .slide-title, .featured-body strong, .t
   <div class="grades">
     <section class="grade g7" aria-labelledby="h-g7">
       <span class="grade-letter" aria-hidden="true">ז</span>
-      <div class="grade-head"><h2 id="h-g7">כיתה ז</h2><span class="count">נושא אחד</span></div>
+      <div class="grade-head"><h2 id="h-g7">כיתה ז</h2><span class="count">נושא אחד</span><span class="margin-note" aria-hidden="true">מתחילים כאן ↓</span></div>
       <ul class="topics">
-        <li><a class="topic c-teal" href="#"><span class="el c-teal" aria-hidden="true"><span class="el-num">1</span><span class="el-sym">חמ</span><svg class="ic el-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1.6" fill="currentColor"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/></svg></span>
-          <span class="topic-body"><strong>המודל החלקיקי ותכונות החומר</strong><span class="desc">חלקיקים, מצבי צבירה ומעברים ביניהם</span><span class="chips"><span class="chip">מצגת</span><span class="chip">משחק</span></span></span>
+        <li><a class="topic c-teal" href="#"><span class="hole" aria-hidden="true"></span><span class="el c-teal" aria-hidden="true"><span class="el-num">1</span><span class="el-sym">חמ</span><svg class="ic el-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1.6" fill="currentColor"/><ellipse cx="12" cy="12" rx="10" ry="4"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="10" ry="4" transform="rotate(120 12 12)"/></svg></span>
+          <span class="topic-body"><span class="entry">ניסוי 01 · כיתה ז</span><strong>המודל החלקיקי ותכונות החומר</strong><span class="desc">חלקיקים, מצבי צבירה ומעברים ביניהם</span><span class="chips"><span class="chip">מצגת</span><span class="chip">משחק</span></span></span>
           <svg class="ic go" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a></li>
       </ul>
     </section>
@@ -230,17 +233,17 @@ h1, h2, h3, .brand-text strong, .el-sym, .slide-title, .featured-body strong, .t
       <span class="grade-letter" aria-hidden="true">ח</span>
       <div class="grade-head"><h2 id="h-g8">כיתה ח</h2><span class="count">4 נושאים</span></div>
       <ul class="topics">
-        <li><a class="topic c-green" href="#"><span class="el c-green" aria-hidden="true"><span class="el-num">2</span><span class="el-sym">תא</span><svg class="ic el-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c5 0 9 3.6 9 8.5S17.5 21 12 21 3 17 3 11.5 7 3 12 3z"/><circle cx="13" cy="10" r="3"/><circle cx="13" cy="10" r=".8" fill="currentColor"/><ellipse cx="7.5" cy="14.5" rx="2" ry="1.1" transform="rotate(-25 7.5 14.5)"/><circle cx="16.5" cy="16" r=".7" fill="currentColor"/></svg></span>
-          <span class="topic-body"><strong>התא</strong><span class="desc">מבנה התא, האברונים וחלוקת התא</span><span class="chips"><span class="chip">מצגת</span><span class="chip">משחק</span><span class="chip">סיכום</span></span></span>
+        <li><a class="topic c-green" href="#"><span class="hole" aria-hidden="true"></span><span class="el c-green" aria-hidden="true"><span class="el-num">2</span><span class="el-sym">תא</span><svg class="ic el-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c5 0 9 3.6 9 8.5S17.5 21 12 21 3 17 3 11.5 7 3 12 3z"/><circle cx="13" cy="10" r="3"/><circle cx="13" cy="10" r=".8" fill="currentColor"/><ellipse cx="7.5" cy="14.5" rx="2" ry="1.1" transform="rotate(-25 7.5 14.5)"/><circle cx="16.5" cy="16" r=".7" fill="currentColor"/></svg></span>
+          <span class="topic-body"><span class="entry">ניסוי 02 · כיתה ח</span><strong>התא</strong><span class="desc">מבנה התא, האברונים וחלוקת התא</span><span class="chips"><span class="chip">מצגת</span><span class="chip">משחק</span><span class="chip">סיכום</span></span></span>
           <svg class="ic go" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a></li>
-        <li><a class="topic c-violet" href="#"><span class="el c-violet" aria-hidden="true"><span class="el-num">4</span><span class="el-sym">אח</span><svg class="ic el-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>
-          <span class="topic-body"><strong>אנרגיה וחשמל</strong><span class="desc">מתח, זרם, הספק ומעגלים חשמליים</span><span class="chips"><span class="chip">מצגת</span><span class="chip">משחק</span><span class="chip">סיכום</span></span></span>
+        <li><a class="topic c-violet" href="#"><span class="hole" aria-hidden="true"></span><span class="el c-violet" aria-hidden="true"><span class="el-num">4</span><span class="el-sym">אח</span><svg class="ic el-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg></span>
+          <span class="topic-body"><span class="entry">ניסוי 04 · כיתה ח</span><strong>אנרגיה וחשמל</strong><span class="desc">מתח, זרם, הספק ומעגלים חשמליים</span><span class="chips"><span class="chip">מצגת</span><span class="chip">משחק</span><span class="chip">סיכום</span></span></span>
           <svg class="ic go" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a></li>
-        <li><a class="topic c-coral" href="#"><span class="el c-coral" aria-hidden="true"><span class="el-num">3</span><span class="el-sym">גף</span><svg class="ic el-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/><path d="M7.5 12h2.5l1-2 2 4 1-2h2.5"/></svg></span>
-          <span class="topic-body"><strong>מערכות בגוף ומאזן מים</strong><span class="desc">מערכת הנשימה, ההובלה וההפרשה</span><span class="chips"><span class="chip">משחק</span></span></span>
+        <li><a class="topic c-coral" href="#"><span class="hole" aria-hidden="true"></span><span class="el c-coral" aria-hidden="true"><span class="el-num">3</span><span class="el-sym">גף</span><svg class="ic el-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/><path d="M7.5 12h2.5l1-2 2 4 1-2h2.5"/></svg></span>
+          <span class="topic-body"><span class="entry">ניסוי 03 · כיתה ח</span><strong>מערכות בגוף ומאזן מים</strong><span class="desc">מערכת הנשימה, ההובלה וההפרשה</span><span class="chips"><span class="chip">משחק</span></span></span>
           <svg class="ic go" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a></li>
-        <li><a class="topic c-blue" href="#"><span class="el c-blue" aria-hidden="true"><span class="el-num">5</span><span class="el-sym">חז</span><svg class="ic el-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M19 19v2H6"/><path d="M8 7h7M8 10h5"/></svg></span>
-          <span class="topic-body"><strong>חזרה וסיכום</strong><span class="desc">סיכום מלא ללמידה עצמית</span><span class="chips"><span class="chip">מצגת</span></span></span>
+        <li><a class="topic c-blue" href="#"><span class="hole" aria-hidden="true"></span><span class="el c-blue" aria-hidden="true"><span class="el-num">5</span><span class="el-sym">חז</span><svg class="ic el-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M19 19v2H6"/><path d="M8 7h7M8 10h5"/></svg></span>
+          <span class="topic-body"><span class="entry">ניסוי 05 · כיתה ח</span><strong>חזרה וסיכום</strong><span class="desc">סיכום מלא ללמידה עצמית</span><span class="chips"><span class="chip">מצגת</span></span></span>
           <svg class="ic go" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg></a></li>
       </ul>
     </section>
@@ -270,11 +273,13 @@ h1, h2, h3, .brand-text strong, .el-sym, .slide-title, .featured-body strong, .t
     <form class="search mini" role="search"><label class="sr" for="q-t">חיפוש באתר</label><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg><input id="q-t" type="search" placeholder="חיפוש באתר"></form>
     <a class="teacher" href="#"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span>כניסת מורים</span></a>
   </div>
+  <div class="binding" aria-hidden="true"></div><div class="ruler" aria-hidden="true"></div>
 </header>
 <main class="page topic-page">
   <section class="topic-hero c-green">
     <div class="topic-hero-in">
       <nav class="crumbs" aria-label="מיקום באתר"><a href="#">בית</a><span aria-hidden="true">‹</span><a href="#">כיתה ח</a></nav>
+      <span class="tape tape-1" aria-hidden="true"></span><span class="margin-note" aria-hidden="true">מומלץ להתחיל מהמשחק ↓</span>
       <div class="topic-title"><span class="el c-green big" aria-hidden="true"><span class="el-num">2</span><span class="el-sym">תא</span><svg class="ic el-ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3c5 0 9 3.6 9 8.5S17.5 21 12 21 3 17 3 11.5 7 3 12 3z"/><circle cx="13" cy="10" r="3"/><circle cx="13" cy="10" r=".8" fill="currentColor"/><ellipse cx="7.5" cy="14.5" rx="2" ry="1.1" transform="rotate(-25 7.5 14.5)"/><circle cx="16.5" cy="16" r=".7" fill="currentColor"/></svg></span><div><h1>התא</h1><p>מבנה התא, האברונים ותפקידיהם, וחלוקת התא.</p></div></div>
       <nav class="jump" aria-label="בדף הזה"><a href="#" aria-current="true"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 12.5h4M9 10.5v4"/><circle cx="16" cy="11.5" r=".9" fill="currentColor"/><circle cx="18" cy="13.5" r=".9" fill="currentColor"/></svg>משחק</a><a href="#"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/></svg>מצגות <b>1</b></a><a href="#"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/></svg>סיכומים <b>1</b></a><a href="#"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>קישורים וקבצים <b>2</b></a></nav>
     </div>
@@ -284,7 +289,7 @@ h1, h2, h3, .brand-text strong, .el-sym, .slide-title, .featured-body strong, .t
     <div class="block-head"><h2 id="h-game"><span class="tab"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="7" width="20" height="11" rx="5.5"/><path d="M7 12.5h4M9 10.5v4"/><circle cx="16" cy="11.5" r=".9" fill="currentColor"/><circle cx="18" cy="13.5" r=".9" fill="currentColor"/></svg> משחק</span> הרפתקת המדע: מודול התא</h2>
       <a class="btn ghost" href="#"><svg class="ic" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg> מסך מלא</a></div>
     <nav class="modules" aria-label="מודולים בסדרה"><span class="modules-label">בסדרה:</span><a href="#"><b>1</b> החומר</a><a href="#" aria-current="page"><b>2</b> התא</a><a href="#"><b>3</b> הגוף</a><a href="#"><b>4</b> חשמל</a></nav>
-    <div class="game-frame"><svg class="cell-art" viewBox="0 0 400 260" role="img" aria-label="איור של תא">
+    <div class="game-frame"><span class="tape tape-1" aria-hidden="true"></span><span class="tape tape-2" aria-hidden="true"></span><svg class="cell-art" viewBox="0 0 400 260" role="img" aria-label="איור של תא">
   <path class="membrane" d="M200 18c104 0 178 46 178 112s-74 112-178 112S22 196 22 130 96 18 200 18z"/>
   <path class="cyto" d="M200 30c96 0 164 41 164 100s-68 100-164 100S36 189 36 130 104 30 200 30z"/>
   <circle class="nucleus" cx="226" cy="118" r="46"/><circle class="nucleolus" cx="238" cy="108" r="13"/>

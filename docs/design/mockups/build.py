@@ -84,6 +84,7 @@ def header(sid):
     <form class="search mini" role="search"><label class="sr" for="q-{sid}">חיפוש באתר</label>{icon('search')}<input id="q-{sid}" type="search" placeholder="חיפוש באתר"></form>
     <a class="teacher" href="#">{icon('lock')}<span>כניסת מורים</span></a>
   </div>
+  <div class="binding" aria-hidden="true"></div><div class="ruler" aria-hidden="true"></div>
 </header>'''
 
 
@@ -95,9 +96,10 @@ def element(key, big=False):
 def topic_card(key):
     name, sym, num, ic, color, kinds, desc = TOPICS[key]
     chips = ''.join(f'<span class="chip">{k}</span>' for k in kinds)
+    grade = 'כיתה ז' if key == 'matter' else 'כיתה ח'
     return f'''
-        <li><a class="topic c-{color}" href="#">{element(key)}
-          <span class="topic-body"><strong>{escape(name)}</strong><span class="desc">{escape(desc)}</span><span class="chips">{chips}</span></span>
+        <li><a class="topic c-{color}" href="#"><span class="hole" aria-hidden="true"></span>{element(key)}
+          <span class="topic-body"><span class="entry">ניסוי {num:02d} · {grade}</span><strong>{escape(name)}</strong><span class="desc">{escape(desc)}</span><span class="chips">{chips}</span></span>
           {icon('arrow', 'ic go')}</a></li>'''
 
 
@@ -108,7 +110,7 @@ def home():
         grades += f'''
     <section class="grade {gid}" aria-labelledby="h-{gid}">
       <span class="grade-letter" aria-hidden="true">{letter}</span>
-      <div class="grade-head"><h2 id="h-{gid}">{name}</h2><span class="count">{count_text(len(keys))}</span></div>
+      <div class="grade-head"><h2 id="h-{gid}">{name}</h2><span class="count">{count_text(len(keys))}</span>{'<span class="margin-note" aria-hidden="true">מתחילים כאן ↓</span>' if gid == 'g7' else ''}</div>
       <ul class="topics">{cards}
       </ul>
     </section>'''
@@ -121,12 +123,13 @@ def home():
     <div class="hero-in">
       <div class="hero-text">
         <p class="eyebrow">אתר המדעים של חט״ב סביון</p>
-        <h1>לומדים מדעים, <span class="mark">בקצב שלכם</span></h1>
+        <h1>לומדים מדעים, <span class="mark">בקצב שלכם<svg class="scribble" viewBox="0 0 300 20" preserveAspectRatio="none" aria-hidden="true"><path d="M4 14c40-8 90-10 140-7s100 6 152-4"/><path d="M20 18c50-6 120-7 190-4"/></svg></span></h1>
         <p class="lead">מצגות, משחקים וסיכומים לחזרה ולמידה. בוחרים כיתה ונושא, ומתחילים.</p>
         <form class="search big" role="search"><label class="sr" for="hq">חיפוש באתר</label>{icon('search')}<input id="hq" type="search" placeholder="מה תרצו ללמוד?"><button type="button">חיפוש</button></form>
         <p class="note-hand" aria-hidden="true">אפשר לחפש גם "תא" או "חשמל" ←</p>
       </div>
       <a class="featured" href="#">
+        <span class="tape tape-1" aria-hidden="true"></span><span class="tape tape-2" aria-hidden="true"></span><span class="stamp" aria-hidden="true">חדש!</span>
         <span class="featured-label">{icon('spark')} חדש באתר</span>
         <span class="featured-art">{CELL_ART}</span>
         <span class="featured-body"><strong>הרפתקת המדע: מודול התא</strong><small>משחק · כיתה ח · התא</small></span>
@@ -152,6 +155,7 @@ def topic():
   <section class="topic-hero c-green">
     <div class="topic-hero-in">
       <nav class="crumbs" aria-label="מיקום באתר"><a href="#">בית</a><span aria-hidden="true">‹</span><a href="#">כיתה ח</a></nav>
+      <span class="tape tape-1" aria-hidden="true"></span><span class="margin-note" aria-hidden="true">מומלץ להתחיל מהמשחק ↓</span>
       <div class="topic-title">{element('cell', True)}<div><h1>התא</h1><p>מבנה התא, האברונים ותפקידיהם, וחלוקת התא.</p></div></div>
       <nav class="jump" aria-label="בדף הזה"><a href="#" aria-current="true">{icon('game')}משחק</a><a href="#">{icon('slides')}מצגות <b>1</b></a><a href="#">{icon('summary')}סיכומים <b>1</b></a><a href="#">{icon('link')}קישורים וקבצים <b>2</b></a></nav>
     </div>
@@ -161,7 +165,7 @@ def topic():
     <div class="block-head"><h2 id="h-game"><span class="tab">{icon('game')} משחק</span> הרפתקת המדע: מודול התא</h2>
       <a class="btn ghost" href="#">{icon('expand')} מסך מלא</a></div>
     <nav class="modules" aria-label="מודולים בסדרה"><span class="modules-label">בסדרה:</span><a href="#"><b>1</b> החומר</a><a href="#" aria-current="page"><b>2</b> התא</a><a href="#"><b>3</b> הגוף</a><a href="#"><b>4</b> חשמל</a></nav>
-    <div class="game-frame">{CELL_ART}<div class="game-cta"><p>מגלים את חלקי התא, עונים על שאלות וצוברים נקודות. ההתקדמות נשמרת במכשיר שלכם.</p><button type="button" class="btn primary">{icon('play')} התחלת המשחק</button></div></div>
+    <div class="game-frame"><span class="tape tape-1" aria-hidden="true"></span><span class="tape tape-2" aria-hidden="true"></span>{CELL_ART}<div class="game-cta"><p>מגלים את חלקי התא, עונים על שאלות וצוברים נקודות. ההתקדמות נשמרת במכשיר שלכם.</p><button type="button" class="btn primary">{icon('play')} התחלת המשחק</button></div></div>
   </section>
   <section class="block" aria-labelledby="h-decks">
     <div class="block-head"><h2 id="h-decks"><span class="tab">{icon('slides')} מצגות</span></h2></div>
@@ -194,6 +198,7 @@ img { max-width: 100%; }
 h1, h2, h3, p { margin: 0; } h1, h2, h3 { line-height: 1.15; text-wrap: balance; }
 ul { list-style: none; margin: 0; padding: 0; }
 input, button { font: inherit; color: inherit; }
+.binding, .ruler, .tape, .stamp, .entry, .hole, .margin-note, .scribble { display: none; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .ic { width: 1.25em; height: 1.25em; flex: none; vertical-align: -.25em; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -462,13 +467,206 @@ h1, h2, h3, .brand-text strong, .el-sym, .slide-title, .featured-body strong, .t
 @media (max-width: 54rem) { .grade-letter { font-size: 10rem; top: -1.25rem; } }
 '''
 
+
+# Shared by the notebook variants: B's fonts and the cell colours.
+NOTE_BASE = '''
+body { font-family: Assistant, system-ui, sans-serif; font-size: 1.125rem; color: var(--ink); }
+h1, h2, h3, .brand-text strong, .el-sym, .slide-title, .featured-body strong, .topic-body strong { font-family: "Secular One", Assistant, sans-serif; font-weight: 400; }
+.note-hand, .margin-note { font-family: "Gveret Levin", Assistant, cursive; color: var(--pen); }
+.lead, .count, .desc, .recent-body small, .when, .meta, .crumbs, .resources small, .topic-title p, .featured-body small, .entry { color: var(--muted); }
+.topic, .topic-hero-in, .game-frame, .featured { position: relative; }
+.tape { position: absolute; z-index: 2; height: 1.6rem; width: 6.5rem; pointer-events: none; }
+.cell-art .tags text { stroke: var(--cell-cyto); }
+'''
+
+# B1: lab journal. Ruled paper, red margin, spiral binding, highlighter, a pen for notes. Borders thin; shadows only on things you press.
+CSS_B1 = NOTE_BASE + '''
+:root { --ink: #1B1B1F; --muted: #4F4B42; --paper: #FFFEF7; --rule: #D9E4F1; --margin: #C8372D; --pen: #1C46C4; --hl: #FFE45C; --focus: #1C46C4;
+  --t-teal: #A9E8DF; --t-green: #C7F0B0; --t-violet: #DCD0FF; --t-coral: #FFC9B8; --t-blue: #C4DBFF;
+  --cell-bg: #D4F3CF; --cell-cyto: #F2FBEF; --cell-nuc: #BFE6B5; --cell-mito: #FFD7E6; --cell-line: #1B1B1F; --cell-text: #1B1B1F; }
+body { background-color: var(--paper); background-image: repeating-linear-gradient(to bottom, transparent 0 33px, var(--rule) 33px 34px); }
+.site { background: var(--paper); }
+.binding { display: block; height: 22px; border-bottom: 2px solid var(--ink); background: radial-gradient(circle at 50% 58%, var(--paper) 0 4.5px, #6B7280 5px 7px, transparent 7.5px) 0 0 / 30px 22px repeat-x, var(--paper); }
+.page { position: relative; }
+.page::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: max(.35rem, calc(50% - 38.6rem)); width: 2px; background: var(--margin); box-shadow: -5px 0 0 var(--margin); opacity: .75; }
+.badge { border: 2px solid var(--ink); border-radius: .5rem; }
+.main-nav a[aria-current] { background: linear-gradient(transparent 50%, var(--hl) 50% 90%, transparent 90%); border-radius: 0; }
+.search.mini { background: #fff; border: 1.5px solid var(--ink); } .teacher { border: 1.5px solid var(--ink); background: #fff; }
+.eyebrow { font-family: "Gveret Levin", Assistant, cursive; font-weight: 400; color: var(--margin); font-size: 1.6rem; transform: rotate(-1.5deg); transform-origin: right; }
+.hero h1 { font-size: clamp(2.5rem, 6.2vw, 4.4rem); }
+.mark { position: relative; display: inline-block; background: linear-gradient(transparent 52%, var(--hl) 52% 90%, transparent 90%); padding: 0 .15em; }
+.search.big { background: #fff; border: 2px solid var(--ink); box-shadow: 3px 3px 0 var(--ink); }
+.search.big button { background: var(--ink); color: var(--hl); }
+.note-hand { font-size: 1.55rem; transform: rotate(-2deg); transform-origin: right; }
+.featured { background: #fff; border: 1.5px solid var(--ink); border-radius: .25rem; padding: .9rem .9rem 1.2rem; box-shadow: 4px 4px 0 var(--ink); transform: rotate(1.2deg); }
+.featured .tape-1 { display: block; top: -.8rem; inset-inline-end: 40%; background: rgb(255 228 92 / .78); transform: rotate(-4deg); }
+.featured-label { font-family: "Gveret Levin", Assistant, cursive; font-weight: 400; font-size: 1.6rem; color: var(--margin); padding: 0; }
+.featured-label .ic { display: none; }
+.featured-art { border: 1.5px solid var(--ink); border-radius: .2rem; }
+.featured-play { background: var(--hl); border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+.grade-head { flex-wrap: wrap; }
+.grade-head h2 { text-decoration: underline wavy var(--margin) 2px; text-underline-offset: 10px; }
+.margin-note { display: inline-block; font-size: 1.45rem; transform: rotate(-3deg); margin-inline-start: auto; }
+.topic { background: #fff; border: 1.5px solid var(--ink); border-radius: .3rem; padding: 1rem 1.1rem; padding-inline-start: 1.35rem; transition: transform .12s, box-shadow .12s; }
+.topic::after { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 8px; background: var(--strip); border-inline-end: 1.5px solid var(--ink); }
+.topic:hover { transform: translate(-2px, -2px); box-shadow: 4px 4px 0 var(--ink); }
+.c-teal { --strip: var(--t-teal); } .c-green { --strip: var(--t-green); } .c-violet { --strip: var(--t-violet); } .c-coral { --strip: var(--t-coral); } .c-blue { --strip: var(--t-blue); }
+.entry { display: block; font-size: .8rem; font-weight: 700; letter-spacing: .03em; }
+.el { background: var(--strip); border: 1.5px solid var(--ink); border-radius: .3rem; color: var(--ink); }
+.chip { background: linear-gradient(transparent 40%, var(--hl) 40% 92%, transparent 92%); border-radius: 0; padding-inline: .2rem; }
+.go { color: var(--ink); }
+.recent { border-top: 2px solid var(--ink); }
+.recent h2 { text-decoration: underline wavy var(--margin) 2px; text-underline-offset: 10px; }
+.recent-item, .deck, .summary-card, .resources a { background: #fff; border: 1.5px solid var(--ink); border-radius: .3rem; }
+.recent-item:hover, .resources a:hover, .summary-card:hover { box-shadow: 3px 3px 0 var(--ink); }
+.type { background: #fff; border: 1.5px solid var(--ink); border-radius: .25rem; }
+.t-summary { background: var(--t-violet); } .t-game { background: var(--t-green); } .t-slides { background: var(--hl); } .t-file { background: var(--t-blue); }
+.topic-hero-in { background: #fff; border: 1.5px solid var(--ink); border-radius: .3rem; box-shadow: 4px 4px 0 var(--ink); margin-top: 1.5rem; padding-inline: 1.75rem; }
+.topic-hero .tape-1 { display: block; top: -.8rem; inset-inline-end: 2rem; background: rgb(255 228 92 / .78); transform: rotate(3deg); }
+.topic-hero .margin-note { position: absolute; top: 1.2rem; inset-inline-end: 1.75rem; }
+.topic-hero .el { --strip: var(--t-green); }
+.crumbs a { color: var(--pen); }
+.jump a { background: #fff; border: 1.5px solid var(--ink); } .jump a[aria-current] { background: var(--ink); color: var(--hl); }
+.jump b { background: var(--hl); color: var(--ink); }
+.block-head h2 .tab { font-family: "Gveret Levin", Assistant, cursive; font-weight: 400; color: var(--margin); font-size: 1.7rem; }
+.block-head h2 .tab .ic { display: none; }
+.modules-label { font-family: "Gveret Levin", Assistant, cursive; font-size: 1.45rem; font-weight: 400; color: var(--margin); }
+.modules a { background: #fff; border: 1.5px solid var(--ink); } .modules a b { background: var(--ink); color: #fff; } .modules a[aria-current] { background: var(--hl); }
+.game-frame { background: #fff; border: 1.5px solid var(--ink); border-radius: .3rem; box-shadow: 4px 4px 0 var(--ink); }
+.game-frame .tape-1 { display: block; top: -.8rem; inset-inline-start: 2.5rem; background: rgb(255 228 92 / .78); transform: rotate(-3deg); }
+.btn.primary { background: var(--hl); border-color: var(--ink); box-shadow: 3px 3px 0 var(--ink); } .btn.ghost { background: #fff; border-color: var(--ink); border-width: 1.5px; }
+.slide { background: #FFFDF0; border: 1.5px solid var(--ink); border-radius: .2rem; background-image: repeating-linear-gradient(to bottom, transparent 0 23px, var(--rule) 23px 24px); }
+.term { background: linear-gradient(transparent 0, var(--hl) 0); border-inline-start: 3px solid var(--ink); border-radius: 0; }
+.summary-card em { color: var(--pen); }
+.res-ic { background: var(--t-blue); border: 1.5px solid var(--ink); border-radius: .25rem; }
+@media (max-width: 54rem) { .page::before { display: none; } .featured { transform: none; } .topic-hero .margin-note { position: static; display: block; margin: .9rem 0 .2rem; } .eyebrow { font-size: 1.4rem; } }
+'''
+
+# B2: sticker album. Dot-grid paper, die-cut sticker topics, polaroid with tape and a rubber stamp, label-maker titles.
+CSS_B2 = NOTE_BASE + '''
+:root { --ink: #161616; --muted: #4A463C; --paper: #FFF8E3; --dot: #E6D7A6; --yellow: #FFD60A; --stamp: #C0281D; --pen: #1C46C4; --focus: #1C46C4;
+  --sky: #BFE3FF; --mint: #C8F2C2; --lilac: #DCCFFF; --pink: #FFC9DD; --lemon: #FFF09A;
+  --cell-bg: #C8F2C2; --cell-cyto: #EEFBEA; --cell-nuc: #A9E39D; --cell-mito: #FFC9DD; --cell-line: #161616; --cell-text: #161616; }
+body { background: var(--paper) radial-gradient(var(--dot) 1.3px, transparent 1.6px) 0 0 / 22px 22px; }
+.site { background: var(--ink); color: #fff; }
+.brand-text small { color: var(--yellow); }
+.badge { border: 4px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px var(--yellow); transform: rotate(-6deg); }
+.main-nav a[aria-current] { background: var(--yellow); color: var(--ink); }
+.search.mini { background: #2B2B2B; border: 1px solid #8C8C8C; } .search.mini input::placeholder { color: #C8C8C8; } .teacher { border: 1px solid #8C8C8C; }
+.eyebrow, .grade-head h2, .recent h2, .block-head h2 .tab { display: inline-block; background: var(--ink); color: #fff; font-family: "Secular One", Assistant, sans-serif; font-weight: 400; letter-spacing: .05em; padding: .15rem .85rem; border-radius: .2rem; box-shadow: 0 2px 0 rgb(0 0 0 / .25); transform: rotate(-1.5deg); }
+.eyebrow { font-size: .95rem; }
+.grade-head h2, .recent h2 { font-size: clamp(1.4rem, 3vw, 1.8rem); }
+.block-head h2 { font-size: 1.35rem; } .block-head h2 .tab { font-size: 1.05rem; transform: rotate(1.5deg); }
+.hero h1 { font-size: clamp(2.5rem, 6.2vw, 4.4rem); }
+.mark { display: inline-block; background: var(--yellow); padding: .05em .35em; border: 5px solid #fff; outline: 2px solid var(--ink); border-radius: .9rem; transform: rotate(-2.5deg); margin-top: .4rem; box-shadow: 0 6px 12px rgb(0 0 0 / .15); }
+.search.big { background: #fff; border: 2px solid var(--ink); box-shadow: 0 4px 0 var(--ink); }
+.search.big button { background: var(--ink); color: var(--yellow); }
+.note-hand { font-size: 1.5rem; transform: rotate(-2deg); transform-origin: right; }
+.featured { background: #fff; padding: .85rem .85rem 1.3rem; border-radius: .25rem; box-shadow: 0 14px 28px rgb(0 0 0 / .16), 0 2px 4px rgb(0 0 0 / .1); transform: rotate(-2deg); }
+.featured .tape { display: block; top: -.75rem; background: repeating-linear-gradient(45deg, rgb(255 201 221 / .85) 0 8px, rgb(255 255 255 / .7) 8px 16px); }
+.featured .tape-1 { inset-inline-end: -1.5rem; transform: rotate(35deg); } .featured .tape-2 { inset-inline-start: -1.5rem; transform: rotate(-35deg); background: rgb(255 214 10 / .7); }
+.stamp { display: grid; place-items: center; position: absolute; z-index: 3; top: 2.2rem; inset-inline-start: -1.6rem; width: 5.6rem; height: 5.6rem; border-radius: 50%; border: 3px solid var(--stamp); outline: 1.5px solid var(--stamp); outline-offset: -9px; color: var(--stamp); background: rgb(255 255 255 / .88); font-family: "Secular One", Assistant, sans-serif; font-size: 1.35rem; transform: rotate(-16deg); }
+.featured-label { display: none; }
+.featured-art { border-radius: .15rem; }
+.featured-play { background: var(--yellow); border: 2px solid var(--ink); box-shadow: 0 3px 0 var(--ink); }
+.topics { gap: 1.25rem; }
+.topic { border: 5px solid #fff; outline: 2px solid var(--ink); border-radius: 1.4rem; box-shadow: 0 6px 14px rgb(0 0 0 / .14); transition: transform .15s; }
+.topics li:nth-child(odd) .topic { transform: rotate(-1.2deg); } .topics li:nth-child(even) .topic { transform: rotate(1deg); }
+.topics li .topic:hover { transform: rotate(0) scale(1.02); }
+.c-teal.topic { background: var(--sky); } .c-green.topic { background: var(--mint); } .c-violet.topic { background: var(--lilac); } .c-coral.topic { background: var(--pink); } .c-blue.topic { background: var(--lemon); }
+.el { background: #fff; border: 2px solid var(--ink); border-radius: 50%; width: 4.4rem; height: 4.4rem; }
+.el .el-num { top: .55rem; inset-inline-start: 50%; transform: translateX(50%); }
+.el .el-ic { display: none; }
+.chip { background: #fff; border: 1.5px solid var(--ink); }
+.recent-item, .deck, .summary-card, .resources a { background: #fff; border: 2px solid var(--ink); border-radius: 1rem; }
+.recent-item:hover, .resources a:hover, .summary-card:hover { box-shadow: 0 4px 0 var(--ink); }
+.type { border: 1.5px solid var(--ink); border-radius: 999px; background: var(--yellow); }
+.t-summary { background: var(--lilac); } .t-game { background: var(--mint); } .t-file { background: var(--sky); }
+.topic-hero-in { background: var(--mint); border: 6px solid #fff; outline: 2px solid var(--ink); border-radius: 1.6rem; box-shadow: 0 10px 22px rgb(0 0 0 / .12); margin-top: 1.75rem; padding-inline: 1.75rem; }
+.topic-hero .el { width: 5.6rem; height: 5.6rem; }
+.crumbs a { color: var(--ink); font-weight: 700; }
+.jump a { background: #fff; border: 2px solid var(--ink); } .jump a[aria-current] { background: var(--yellow); }
+.jump b { background: var(--ink); color: #fff; }
+.modules-label { font-family: "Gveret Levin", Assistant, cursive; font-size: 1.45rem; font-weight: 400; color: var(--pen); }
+.modules a { background: #fff; border: 2px solid var(--ink); } .modules a b { background: var(--ink); color: #fff; } .modules a[aria-current] { background: var(--yellow); }
+.game-frame { background: #fff; padding: 1.25rem; border-radius: .3rem; box-shadow: 0 14px 28px rgb(0 0 0 / .14); }
+.game-frame .tape { display: block; top: -.8rem; background: rgb(255 214 10 / .7); }
+.game-frame .tape-1 { inset-inline-end: 12%; transform: rotate(-5deg); } .game-frame .tape-2 { inset-inline-start: 12%; transform: rotate(4deg); background: repeating-linear-gradient(45deg, rgb(191 227 255 / .9) 0 8px, rgb(255 255 255 / .7) 8px 16px); }
+.btn.primary { background: var(--yellow); border-color: var(--ink); box-shadow: 0 3px 0 var(--ink); } .btn.ghost { background: #fff; border-color: var(--ink); }
+.slide { background: var(--lemon); border: 4px solid #fff; outline: 2px solid var(--ink); border-radius: .8rem; }
+.term { background: var(--mint); border-radius: .8rem; }
+.summary-card em { color: var(--pen); }
+.res-ic { background: var(--sky); border: 2px solid var(--ink); border-radius: 50%; }
+@media (max-width: 54rem) { .stamp { width: 4.6rem; height: 4.6rem; font-size: 1.1rem; inset-inline-start: -.4rem; top: 1.4rem; } .featured { transform: rotate(-1deg); } .featured .tape-1 { inset-inline-end: -.6rem; } .featured .tape-2 { inset-inline-start: -.6rem; } }
+'''
+
+# B3: index cards and marker. Calm desk, a ruler under the header, ruled index cards with a punched hole, highlighter on key words.
+CSS_B3 = NOTE_BASE + '''
+:root { --ink: #18191B; --muted: #52555C; --desk: #F2F0E8; --card: #FFFFFF; --edge: #CDC8B6; --rule: #D3E2F5; --red: #E05547; --hl: #FFE45C; --pen: #1C46C4; --focus: #1C46C4;
+  --t-teal: #BDEDE6; --t-green: #CFF2BE; --t-violet: #E1D7FF; --t-coral: #FFD3C6; --t-blue: #CFE1FF;
+  --cell-bg: #CFF2BE; --cell-cyto: #F3FCEF; --cell-nuc: #B6E3A4; --cell-mito: #FFD3C6; --cell-line: #18191B; --cell-text: #18191B; }
+body { background: var(--desk); }
+.site { background: var(--card); }
+.ruler { display: block; height: 16px; background-color: var(--hl); border-block: 1.5px solid var(--ink);
+  background-image: repeating-linear-gradient(90deg, var(--ink) 0 1.5px, transparent 1.5px 60px), repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 30px), repeating-linear-gradient(90deg, var(--ink) 0 1px, transparent 1px 6px);
+  background-size: 100% 11px, 100% 8px, 100% 5px; background-repeat: no-repeat; background-position: top; }
+.badge { border: 1.5px solid var(--edge); border-radius: .4rem; }
+.main-nav a[aria-current] { background: linear-gradient(100deg, transparent 3%, var(--hl) 4% 96%, transparent 97%); border-radius: .3rem; }
+.search.mini { background: var(--desk); border: 1.5px solid #8A8D93; } .teacher { color: var(--muted); }
+.hero { border-bottom: 1.5px solid var(--edge); }
+.hero { background-color: var(--card); background-image: linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(90deg, var(--rule) 1px, transparent 1px); background-size: 24px 24px; }
+.eyebrow { color: var(--muted); letter-spacing: .03em; }
+.hero h1 { font-size: clamp(2.5rem, 6.2vw, 4.4rem); }
+.mark { display: inline; background: linear-gradient(100deg, transparent .2em, var(--hl) .25em calc(100% - .25em), transparent calc(100% - .2em)); padding: 0 .3em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.search.big { background: #fff; border: 2px solid var(--ink); box-shadow: 2px 2px 0 var(--ink); }
+.search.big button { background: var(--ink); color: #fff; }
+.note-hand { font-size: 1.5rem; transform: rotate(-1.5deg); transform-origin: right; }
+.scribble { display: none; }
+.featured { background: var(--card); border: 1px solid var(--edge); border-radius: .3rem; box-shadow: 0 1px 0 var(--edge), 0 12px 24px rgb(40 30 0 / .08); padding-top: 2.6rem; background-image: linear-gradient(var(--red), var(--red)); background-size: 100% 2px; background-position: 0 2.1rem; background-repeat: no-repeat; }
+.featured-label { position: absolute; top: .45rem; inset-inline-start: .9rem; background: linear-gradient(100deg, transparent 3%, var(--hl) 4% 96%, transparent 97%); padding: 0 .5rem; }
+.featured-art { border: 1px solid var(--edge); border-radius: .2rem; }
+.featured-play { background: var(--ink); color: #fff; }
+.topic { background-color: var(--card); background-image: linear-gradient(var(--red), var(--red)), repeating-linear-gradient(to bottom, transparent 0 27px, var(--rule) 27px 28px); background-size: 100% 2px, 100% 100%; background-position: 0 2.35rem, 0 2.4rem; background-repeat: no-repeat; border: 1px solid var(--edge); border-radius: .3rem; box-shadow: 0 1px 0 var(--edge), 0 8px 18px rgb(40 30 0 / .07); padding: .6rem 1rem 1rem; align-items: flex-start; transition: transform .12s, box-shadow .12s; }
+.topic:hover { transform: translateY(-3px); box-shadow: 0 1px 0 var(--edge), 0 14px 26px rgb(40 30 0 / .12); }
+.hole { display: block; position: absolute; top: .75rem; inset-inline-end: .9rem; width: .85rem; height: .85rem; border-radius: 50%; background: var(--desk); box-shadow: inset 0 1px 2px rgb(0 0 0 / .35); }
+.entry { display: block; font-size: .78rem; font-weight: 700; letter-spacing: .04em; height: 1.55rem; margin-bottom: .35rem; }
+.topic .el { margin-top: 2rem; }
+.c-teal { --t: var(--t-teal); } .c-green { --t: var(--t-green); } .c-violet { --t: var(--t-violet); } .c-coral { --t: var(--t-coral); } .c-blue { --t: var(--t-blue); }
+.el { background: var(--t); color: var(--ink); border: 1.5px solid var(--ink); border-radius: .3rem; }
+.chip { background: linear-gradient(100deg, transparent 4%, var(--hl) 5% 95%, transparent 96%); border-radius: 0; }
+.go { color: var(--muted); align-self: center; }
+.recent { background: var(--card); border-top: 1.5px solid var(--edge); }
+.recent-item, .deck, .summary-card, .resources a { background: var(--card); border: 1px solid var(--edge); border-radius: .3rem; box-shadow: 0 1px 0 var(--edge); }
+.recent-item:hover, .resources a:hover, .summary-card:hover { border-color: var(--ink); }
+.type { background: var(--desk); border-radius: .25rem; }
+.t-summary { background: var(--t-violet); } .t-game { background: var(--t-green); } .t-slides { background: var(--hl); } .t-file { background: var(--t-blue); }
+.topic-hero { background: var(--card); border-bottom: 1.5px solid var(--edge); }
+.topic-hero-in { background-image: linear-gradient(var(--red), var(--red)); background-size: 100% 2px; background-repeat: no-repeat; background-position: 0 3.55rem; }
+.crumbs a { color: var(--pen); }
+.topic-hero .margin-note { display: block; position: absolute; top: 1.4rem; inset-inline-end: max(1rem, 2vw); font-size: 1.4rem; }
+.jump a { background: var(--card); border: 1.5px solid var(--edge); } .jump a[aria-current] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.jump b { background: var(--hl); color: var(--ink); }
+.block-head h2 .tab { background: linear-gradient(100deg, transparent 3%, var(--hl) 4% 96%, transparent 97%); padding: 0 .55rem; font-size: 1.05rem; }
+.modules-label { font-family: "Gveret Levin", Assistant, cursive; font-size: 1.4rem; font-weight: 400; color: var(--pen); }
+.modules a { background: var(--card); border: 1.5px solid var(--edge); } .modules a b { background: var(--ink); color: #fff; } .modules a[aria-current] { background: var(--hl); border-color: var(--ink); }
+.game-frame { background-color: var(--card); background-image: linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(90deg, var(--rule) 1px, transparent 1px); background-size: 24px 24px; border: 1px solid var(--edge); border-radius: .3rem; box-shadow: 0 1px 0 var(--edge), 0 10px 22px rgb(40 30 0 / .07); }
+.btn.primary { background: var(--ink); color: #fff; } .btn.ghost { background: var(--card); border: 1.5px solid var(--ink); }
+.slide { background: var(--card); border: 1px solid var(--edge); border-radius: .2rem; box-shadow: 0 6px 14px rgb(40 30 0 / .08); border-top: 6px solid var(--hl); }
+.term { background: linear-gradient(100deg, transparent 1%, var(--hl) 1.5% 98.5%, transparent 99%); border-radius: 0; }
+.summary-card em { color: var(--pen); }
+.res-ic { background: var(--t-blue); border: 1.5px solid var(--ink); border-radius: .25rem; }
+@media (max-width: 54rem) { .topic-hero .margin-note { position: static; margin-bottom: .4rem; } .topic-hero-in { background-position: 0 6.1rem; } }
+'''
+
 FONTS = {
     'a': 'family=Heebo:wght@400;500;600;700;800',
     'b': 'family=Assistant:wght@400;600;700&family=Secular+One&family=Gveret+Levin',
     'c': 'family=Fredoka:wght@600;700&family=Rubik:wght@400;500;600;700',
 }
-TITLES = {'a': 'כיוון א: מעבדה בהירה', 'b': 'כיוון ב: מחברת מעבדה', 'c': 'כיוון ג: צבע נועז'}
-CSS = {'a': CSS_A, 'b': CSS_B, 'c': CSS_C}
+FONTS['b1'] = FONTS['b2'] = FONTS['b3'] = FONTS['b']
+TITLES = {'a': 'כיוון א: מעבדה בהירה', 'b': 'כיוון ב: מחברת מעבדה', 'c': 'כיוון ג: צבע נועז',
+          'b1': 'ב1: יומן מעבדה', 'b2': 'ב2: אלבום מדבקות', 'b3': 'ב3: כרטיסיות ומרקר'}
+CSS = {'a': CSS_A, 'b': CSS_B, 'c': CSS_C, 'b1': CSS_B1, 'b2': CSS_B2, 'b3': CSS_B3}
 
 
 def page(key):
@@ -491,6 +689,6 @@ def page(key):
 
 
 if __name__ == '__main__':
-    for key in 'abc':
+    for key in CSS:
         (HERE / f'{key}.html').write_text(page(key), encoding='utf-8')
-    print('written: a.html, b.html, c.html')
+    print('written:', ', '.join(f'{k}.html' for k in CSS))
