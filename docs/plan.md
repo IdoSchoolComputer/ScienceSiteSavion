@@ -193,7 +193,7 @@ Every request counts. One CSS and one JS file per page, inline SVG icons, versio
 
 ## Not yet verified
 
-Your account's PHP version and extensions; PHP upload limit (forum figures 10 or 20 MB), execution time; InnoDB availability; whether the host's filters block HTML uploads (if so, I bring you options); FTPS from GitHub's servers; sandbox + `srcdoc` + `frame-src` behaviour (tested in stage c); how client IPs appear behind the host; whether teachers can **get an `.html` file out of Gemini on a phone** (upload-only depends on it; you test in stage c, and if it is hard we reconsider a paste box); whether the school's Google account keeps allowing public sharing.
+Your account's PHP version and extensions; PHP upload limit (forum figures 10 or 20 MB), execution time; InnoDB availability; whether the host's filters block HTML uploads (if so, I bring you options); sandbox + `srcdoc` + `frame-src` behaviour (tested in stage c); how client IPs appear behind the host; whether teachers can **get an `.html` file out of Gemini on a phone** (upload-only depends on it; you test in stage c, and if it is hard we reconsider a paste box); whether the school's Google account keeps allowing public sharing.
 
 ## Final verification ("done means")
 
@@ -205,14 +205,16 @@ Paste box for game code; printable summaries; QR code per topic for the projecto
 
 ## Status (updated 2026-12-02)
 
+Live: everything on `main` up to 98e388c, deployed 2026-12-02 by the GitHub Actions FTPS workflow (see "Live deployment").
+
 At the owner's request, only a minimal working core was built first (2026-11-29). Continue from here.
 
-### Design rework: proposal (2026-12-02)
+### Design rework (2026-12-02)
 
-The owner finds the current look ugly. `docs/design/plan.md` has the diagnosis, research with sources, three
-directions as real mockups (`docs/design/mockups/`, screenshots in `docs/design/screens/`, overview
-`docs/design/comparison.png`), a recommended design system (direction A), build stages with checks, and five
-decisions the owner must make. **Do not restyle the site until the owner has chosen.**
+The owner finds the current look ugly. `docs/design/plan.md` has the diagnosis, research with sources, mockups
+(`docs/design/mockups/`, screenshots in `docs/design/screens/`), a design system outline and build stages.
+The owner chose direction B, "מחברת מעבדה", and asked for a stronger version; round 3 offers B1 (lab journal,
+recommended), B2 (sticker album) and B3 (index cards). **Do not restyle the site until the owner picks one.**
 
 ### Backup and restore, built on 2026-12-02 (198 PHP checks + 9 ZIP tests)
 
@@ -257,7 +259,7 @@ decisions the owner must make. **Do not restyle the site until the owner has cho
 - **Owner to do**: paste both copied prompts into real Gemini and send the replies (or problems) back, as the brief asks. Also check whether a teacher can get an `.html` file out of Gemini on a phone.
 - **Not built**: images inside summaries (uploads now exist; the editor needs an image block), the sample summary and sample game deletable in one click, search over summaries.
 
-### Admin management, built on 2026-12-02 (97 automated checks; local only, not pushed or deployed)
+### Admin management, built on 2026-12-02 (97 automated checks; on `main`, deployed 2026-12-02)
 
 - **Content list** (`/admin`) grouped by grade and topic, including hidden items and empty topics, with per-item: edit, hide/show, duplicate (a draft copy), move up/down, preview (games), publish (drafts), remove (to the recycle bin). Admin nav: ראשי, כיתות ונושאים, סל המחזור, the student view.
 - **Edit** (`/admin/item?id=N`): title, topic (moving to another topic puts it last there), deck link, game progress group. Saves only over the version the teacher opened; otherwise a Hebrew conflict screen shows the saved title and offers "שמירה בכל זאת" or discarding. This fixes the known data issue: the body-systems deck can now be moved to its topic from the admin.
@@ -273,7 +275,7 @@ decisions the owner must make. **Do not restyle the site until the owner has cho
 - `CLAUDE.md` gained the rule: integrate no AI API and require no API keys; teachers use Gemini by copy and paste only.
 - Agents: keep this Status section current after each change.
 
-### Games, built on 2026-12-02 (63 automated checks; on GitHub `main` as commit 4d080e0, not yet deployed)
+### Games, built on 2026-12-02 (63 automated checks; on GitHub `main` as commit 4d080e0, deployed 2026-12-02)
 
 Changes agreed with the owner, which win over the earlier text of this plan:
 - **Games are embedded inline on the topic page**, like the early alpha, instead of only a link to a player page. The topic page embeds `/game/N` in a same-origin frame; that player page carries the strict policy below and runs the game in a nested sandboxed `srcdoc` frame. The topic page's own policy now allows `frame-src 'self'` as well as Google Slides.
@@ -321,7 +323,16 @@ Stage e
 - `.github/workflows/test.yml` and `deploy.yml`, GitHub Secrets, push (ask first).
 - SSL, HSTS decision and renewal note, cache headers and daily-hit estimate, live checklist.
 
-## Live deployment (2026-11-29, by hand through the File Manager)
+## Live deployment
+
+### 2026-12-02, first automatic deploy (GitHub Actions, FTPS)
+
+- Deploy workflow run 46842636186, started by hand from `main` at commit 98e388c. Tests passed (PHP and JS), then FTPS to `ftpupload.net:21` worked from GitHub's servers: 75 files uploaded in about 45 s, nothing deleted, `config/` and `uploads/` not touched. The sync state file is `htdocs/.ftp-deploy-sync-state.json` (blocked by `.htaccess`); later deploys upload only changes.
+- Now live: everything up to 98e388c: games, admin management, summaries and Gemini import, links and files, search, recently added and grade pages, password change, teacher guide, backup and restore, and the fix that keeps student game pages free of sessions. Migration 003 (restore staging tables, additive) runs on the first request.
+- The owner confirmed the site works after the deploy. Not yet checked live one by one: the new features above, game upload limits (module 1, 453 KB, first), file uploads, backup and restore on the host, phone and school network.
+- Next deploys: Actions → Deploy → Run workflow on `main`. GitHub warns that the pinned `actions/checkout` (v4.2.2) runs on deprecated Node 20; update the pin when convenient.
+
+### 2026-11-29, by hand through the File Manager
 
 - Site: https://sciencesavion.infy.click, free plan.
 - The MySQL database was created in the control panel (connection details stay in the live config only).
@@ -329,7 +340,7 @@ Stage e
 - Seen live: HTTPS, rewrite rules, Hebrew error page, CSS and fonts, long cache headers, `app/` and `config/` blocked. Not yet verified: database connection, migrations, setup, login, decks (all need the owner's config), PHP version, InnoDB.
 - Blocked and unknown pages: a blocked path redirects to the host's own (English) error page.
 - The host's placeholder `htdocs/index2.html` is still there (English; owner may delete it).
-- Last recorded on the live host: code up to commit 94243c4. GitHub `main` is now ahead (games and docs, up to a63982f); the games are not deployed. FTP deploy workflow written on 2026-12-02 (`.github/workflows/test.yml`, `deploy.yml`: manual, FTPS, excludes `config/**` and `uploads/**`, action pinned by commit to v4.4.0); not yet run, needs the owner's GitHub Secrets `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`.
+- Code on the live host until 2026-12-02: up to commit 94243c4 (superseded by the automatic deploy above).
 - Fixed on the live host: `app/Config.php` had been left out by a case-insensitive ignore rule. A private log (`uploads/private/errors.log`) was added.
 - Verified live (2026-11-29): database connection, migrations, seed, home page, all five topic pages, a deck rendering, redirect to setup. Still to verify live: setup, login, adding content, PHP version, InnoDB, signed-out and school-network deck access, phone.
 - Added: quick links bar, the official logo (`assets/logo.webp`, 170x150, white background) with browser icons, and a palette taken from it. A higher-resolution logo would look sharper on a projector.

@@ -1,6 +1,8 @@
 # Design rework plan
 
-Status: **proposal, waiting for the owner to choose a direction.** Nothing in the live site has changed yet.
+Status: **the owner chose direction B, "מחברת מעבדה" (lab notebook), and asked for a stronger version of it.
+Round 3 (section 4b) offers three sharper takes; waiting for the owner to pick one.** Nothing in the live site has
+changed yet.
 Written 2026-12-02. Read with `docs/brief.md` §4 (language and design) and `docs/plan.md`.
 
 ![Today vs three directions](comparison.png)
@@ -140,6 +142,38 @@ labels on the drawing, was checked against WCAG AA with a script: all pass, the 
 - **For:** strongest first impression; grades are unmistakable; high contrast reads well from the back of a class.
 - **Against:** a new grade needs a new strong colour (the admin must offer a choice); dark blocks make long
   reading pages heavy, so summary pages must switch to white.
+
+### 4b. Round 3: three sharper takes on B (the owner's choice)
+
+The owner picked B but found it "mid". What separates strong examples of this style (Gumroad's 2021 redesign,
+Dodonut, Feastables) from weak ones, according to design write-ups: the raw look says something about the
+content; hard, unblurred shadows mark only what can be pressed; hand-drawn touches are used sparingly (a few
+headers or one button, not everything); body text stays clean and readable.
+([Bejamas on neubrutalism](https://bejamas.com/blog/neubrutalism-web-design-trend);
+[Gleam Studio, neo-brutalism verdict](https://www.gleamstudio.design/blog-post/neo-brutalism);
+[ls.graphics, brutalism examples that work](https://www.ls.graphics/ideas/brutalism-on-the-web-examples-that-work);
+[Smashing Magazine, hand-drawing style](https://www.smashingmagazine.com/2008/01/hand-drawing-style-in-modern-web-design/);
+[daisyUI, scrapbook and sticker UI](https://trends.daisyui.com/trend/scrapbook-sticker-ui/);
+[Gumroad, behind the design system](https://gumroad.com/blog/behind-gumroads-new-design-system))
+
+Round 2's B broke those rules: every element had the same thick border and offset shadow, so nothing stood out;
+the pastel cards looked like a template; the notebook idea showed only in the background grid and one note.
+
+| | B1 · יומן מעבדה (recommended) | B2 · אלבום מדבקות | B3 · כרטיסיות ומרקר |
+|---|---|---|---|
+| Idea | A real lab journal: ruled paper, red double margin, spiral binding along the top; each topic is a numbered "ניסוי 01" entry | A student's sticker album: die-cut topic stickers, the newest game as a taped photo with a "חדש!" rubber stamp, titles on black label-maker tape | A tidy desk: a yellow ruler under the header, topics as ruled index cards with a red line and a punched hole, yellow marker on key words |
+| Shadows | Hard 3–4 px, only on cards and buttons | Soft paper shadows | Almost none; cards feel physical |
+| Handwriting | Small headers and margin notes in red and blue pen | One note and labels | One note |
+| Readability | High | Medium (tilted stickers) | Highest |
+| Risk | Ruled lines add a little noise on long reading pages (can be turned off there) | Can look young for 14–15; needs care to stay tidy | Least "wow" |
+
+Fonts are the same for all three: Secular One (headings), Assistant (text), Gveret Levin (handwriting, sparingly).
+All text pairs pass WCAG AA (lowest 5.14:1, red handwriting on paper). Screens: `docs/design/screens/b1-*`,
+`b2-*`, `b3-*`; mockups `docs/design/mockups/b1.html` to `b3.html`.
+
+![B1 home](screens/b1-home-desktop.png)
+
+A sensible mix: B1 for the home and topic pages, with B3's calm index cards for long summary pages.
 
 ### Mixing
 
