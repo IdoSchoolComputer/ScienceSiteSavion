@@ -104,7 +104,8 @@ $migrator->migrate();
 $check('migrating again changes nothing', (int) $db->value('SELECT COUNT(*) FROM items') === 4);
 
 // --- Login and permissions
-$config = new Config(['setup_key' => 'test-setup-key-0123456789', 'require_https' => false]);
+$uploadsDir = sys_get_temp_dir() . '/savion-test-uploads-' . bin2hex(random_bytes(4));
+$config = new Config(['setup_key' => 'test-setup-key-0123456789', 'require_https' => false, 'uploads_dir' => $uploadsDir]);
 $session = new ArraySession();
 $app = new App($config, $db, $session);
 $get = static fn (string $path) => $app->handle(new Request('GET', $path, server: ['REMOTE_ADDR' => '10.0.0.1']));
@@ -232,6 +233,174 @@ $check('a stale summary edit warns instead of overwriting', str_contains($staleS
 $post('/admin/summary', ['op' => 'force-publish', 'id' => (string) $summaryId, 'version' => (string) $sv, 'title' => 'ישן'] + $form);
 $check('teacher can still choose to overwrite', $db->value('SELECT title FROM items WHERE id = ?', [$summaryId]) === 'ישן');
 
+// --- Links and files
+$resource = static function (array $fields, ?array $file = null) use ($app, $token, $topicId): \App\Http\Response {
+    $files = [];
+    if ($file !== null) {
+        $tmp = tempnam(sys_get_temp_dir(), 'up');
+        file_put_contents($tmp, $file[1]);
+        $files = ['file' => ['name' => $file[0], 'tmp_name' => $tmp, 'error' => UPLOAD_ERR_OK, 'size' => strlen($file[1])]];
+    }
+    $fields += ['csrf' => $token(), 'title' => 'משאב', 'topic' => (string) $topicId, 'url' => '', 'action' => 'publish'];
+    return $app->handle(new Request('POST', '/admin/link', post: $fields, server: ['REMOTE_ADDR' => '10.0.0.1'], files: $files));
+};
+$resources = static fn (): int => (int) $db->value("SELECT COUNT(*) FROM items WHERE type IN ('link', 'file')");
+$png = "\x89PNG\r\n\x1A\n" . str_repeat("\0", 32);
+$check('link form opens', $get('/admin/link')->status === 200 && str_contains($get('/admin/link')->body, 'בחירת קובץ'));
+foreach (['javascript:alert(1)', 'http://example.com', 'https://user:pw@example.com', 'example.com'] as $bad) {
+    $resource(['url' => $bad]);
+}
+$check('only plain https links are accepted', $resources() === 0);
+$check('a Slides link is sent to the deck form', str_contains($resource(['url' => "$base/d/$id/edit"])->body, 'הוסיפו אותו מ&quot;מצגת&quot;') && $resources() === 0);
+$resource(['url' => 'https://example.com/a?b=1&c="x"', 'title' => 'אתר <b>']);
+$linkId = (int) $db->value("SELECT MAX(id) FROM items WHERE type = 'link'");
+$topicBody = $get("/topic/$topicId")->body;
+$check('published link shows on the topic page, escaped', str_contains($topicBody, 'href="https://example.com/a?b=1&amp;c=&quot;x&quot;"') && str_contains($topicBody, 'noopener noreferrer') && !str_contains($topicBody, 'אתר <b>'));
+$resource(['title' => 'תמונה'], ['a.png', "<?php echo 'x'; ?>"]);
+$check('a PHP file named .png is refused', $resources() === 1 && count(glob($uploadsDir . '/files/*') ?: []) === 0);
+$resource(['title' => 'תמונה'], ['a.pdf', $png]);
+$check('content must match the file name', $resources() === 1);
+$resource(['title' => 'תמונה'], ['a.html', '<html>']);
+$check('other types are refused', $resources() === 1);
+$check('link and file together are refused', str_contains($resource(['url' => 'https://example.com'], ['a.png', $png])->body, 'לא את שניהם'));
+$resource(['title' => 'תמונה', 'action' => 'draft'], ["../../תמונה\u{202E}.png", $png]);
+$fileItem = (int) $db->value("SELECT MAX(id) FROM items WHERE type = 'file'");
+$stored = $db->one('SELECT * FROM files ORDER BY id DESC LIMIT 1');
+$check('file is saved under a random name, outside the web', $stored !== null && preg_match('/^[0-9a-f]{32}\.png$/', $stored['stored_name']) === 1
+    && is_file($uploadsDir . '/files/' . $stored['stored_name']) && is_file($uploadsDir . '/.htaccess'));
+$check('original name is kept without paths or direction marks', $stored['original_name'] === 'תמונה.png');
+$student = static fn (string $path) => (new App($config, $db, new ArraySession()))->handle(new Request('GET', $path, server: ['REMOTE_ADDR' => '10.0.0.5']));
+$check('students cannot open a draft file', $student("/file/$fileItem")->status === 404);
+$check('a teacher can preview a draft file', $get("/file/$fileItem")->status === 200 && ($get("/file/$fileItem")->headers['Cache-Control'] ?? '') === 'no-store');
+$post('/admin/item/publish', ['csrf' => $token(), 'id' => (string) $fileItem]);
+$served = $student("/file/$fileItem");
+$check('published file is served with its type, nosniff and a locked policy', $served->status === 200 && $served->body === $png
+    && $served->headers['Content-Type'] === 'image/png' && ($served->headers['X-Content-Type-Options'] ?? '') === 'nosniff'
+    && str_contains($served->headers['Content-Security-Policy'] ?? '', 'sandbox'));
+$check('topic page shows the image', str_contains($get("/topic/$topicId")->body, 'src="/file/' . $fileItem . '"'));
+$check('a deck item is not served as a file', $get('/file/' . $deckIdForFiles = (int) $db->value("SELECT MIN(id) FROM items WHERE type = 'deck'"))->status === 404);
+$post('/admin/item/delete', ['csrf' => $token(), 'id' => (string) $fileItem]);
+$check('deleted file is not served', $student("/file/$fileItem")->status === 404 && $get("/file/$fileItem")->status === 404);
+$check('file upload needs CSRF', $resource(['csrf' => 'bad', 'title' => 'x'], ['b.png', $png])->status === 403);
+$check('uploads folder is blocked in .htaccess', str_contains((string) file_get_contents(dirname(__DIR__) . '/public/.htaccess'), 'RewriteRule ^(app|config|uploads)(/|$) - [F,L]'));
+
+// --- Search, recently added, grade page
+$search = static fn (string $q) => $app->handle(new Request('GET', '/search', query: ['q' => $q], server: ['REMOTE_ADDR' => '10.0.0.1']))->body;
+$searchItems = static fn (string $q): array => array_column((new \App\Content\Content($db))->search($q)['items'], 'id');
+$check('search finds a topic by name', str_contains($search('התא'), 'href="/topic/'));
+$check('search finds words inside summary text', in_array($summaryId, $searchItems('מושג הסבר'), true));
+$check('search needs every word', $searchItems('מושג מילהשלאקיימת') === []);
+$check('search treats % and _ as plain text', $searchItems('%%') === [] && $searchItems('__') === []);
+$draftSummary = (int) $db->value("SELECT id FROM items WHERE type = 'summary' LIMIT 1");
+$db->run("UPDATE items SET status = 'draft' WHERE id = ?", [$draftSummary]);
+$check('search hides draft summaries', !in_array($draftSummary, $searchItems('מושג הסבר'), true));
+$db->run("UPDATE items SET status = 'published' WHERE id = ?", [$draftSummary]);
+$check('search page escapes the query', str_contains($search('<b>x'), '&lt;b&gt;x') && !str_contains($search('<b>x'), '<b>x'));
+$check('empty search explains what to do', str_contains($search(''), 'כתבו מילה'));
+$home = $get('/')->body;
+$check('home lists recently added materials with a search box', str_contains($home, 'נוספו לאחרונה') && str_contains($home, 'href="/summary/' . $summaryId . '"') && str_contains($home, 'action="/search"'));
+$gradeId = (int) $db->value('SELECT grade_id FROM topics WHERE id = ?', [$topicId]);
+$check('grade page lists its topics', str_contains($get("/grade/$gradeId")->body, 'href="/topic/' . $topicId . '"'));
+$check('topic breadcrumb links to its grade', str_contains($get("/topic/$topicId")->body, 'href="/grade/' . $gradeId . '"'));
+$check('unknown grade is not found', $get('/grade/999999')->status === 404);
+
+// --- PowerPoint links, teacher guide, password change
+$deckPost = static fn (string $link) => $post('/admin/deck', ['csrf' => $token(), 'link' => $link, 'title' => 'x', 'topic' => (string) $topicId, 'action' => 'publish']);
+$decksBefore = (int) $db->value("SELECT COUNT(*) FROM items WHERE type = 'deck'");
+$check('a PowerPoint file in Drive gets the "save as Google Slides" advice', str_contains($deckPost('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUvWxYz012345/view?usp=sharing')->body, 'שמירה כ-Google Slides'));
+$check('a PowerPoint opened in Slides is not saved', str_contains($deckPost("$base/d/$id/edit?usp=sharing&ouid=1&rtpof=true&sd=true")->body, 'שמירה כ-Google Slides')
+    && (int) $db->value("SELECT COUNT(*) FROM items WHERE type = 'deck'") === $decksBefore);
+$guide = $get('/admin/guide');
+$check('teacher guide opens and covers Gemini', $guide->status === 200 && str_contains($guide->body, 'העתקת הנחיה ל-Gemini') && str_contains($guide->body, 'ייבוא חכם'));
+$check('password form opens', $get('/admin/password')->status === 200);
+$other = new ArraySession();
+$otherApp = new App($config, $db, $other);
+$otherApp->handle(new Request('GET', '/admin/login', server: ['REMOTE_ADDR' => '10.0.0.2']));
+$otherApp->handle(new Request('POST', '/admin/login', post: ['csrf' => (string) $other->get('csrf'), 'password' => $password], server: ['REMOTE_ADDR' => '10.0.0.2']));
+$check('a second device is signed in', $otherApp->handle(new Request('GET', '/admin', server: ['REMOTE_ADDR' => '10.0.0.2']))->status === 200);
+$newPassword = $password . '-new';
+$check('password change without CSRF fails', $post('/admin/password', ['csrf' => 'bad', 'current' => $password, 'password' => $newPassword, 'confirm' => $newPassword])->status === 403);
+$wrong = $post('/admin/password', ['csrf' => $token(), 'current' => 'wrong-password', 'password' => $newPassword, 'confirm' => $newPassword]);
+$check('password change needs the current password', str_contains($wrong->body, 'הסיסמה הנוכחית שגויה') && password_verify($password, (string) $db->value("SELECT value FROM settings WHERE name = 'password_hash'")));
+$check('new passwords must match', str_contains($post('/admin/password', ['csrf' => $token(), 'current' => $password, 'password' => $newPassword, 'confirm' => 'other-123456'])->body, 'אינן זהות'));
+$check('new password must be long enough', str_contains($post('/admin/password', ['csrf' => $token(), 'current' => $password, 'password' => 'short', 'confirm' => 'short'])->body, 'לפחות 8'));
+$post('/admin/password', ['csrf' => $token(), 'current' => $password, 'password' => $newPassword, 'confirm' => $newPassword]);
+$newHash = (string) $db->value("SELECT value FROM settings WHERE name = 'password_hash'");
+$check('password is changed and stored as a hash', password_verify($newPassword, $newHash) && !str_contains($newHash, $newPassword));
+$check('this device stays signed in', $get('/admin')->status === 200);
+$check('other devices are signed out', ($otherApp->handle(new Request('GET', '/admin', server: ['REMOTE_ADDR' => '10.0.0.2']))->headers['Location'] ?? '') === '/admin/login');
+$password = $newPassword;
+
+// --- Backup and restore (through the same routes the browser uses)
+$json = static fn (\App\Http\Response $r): array => json_decode($r->body, true) ?: [];
+$snapshot = static fn (): array => [
+    $db->all('SELECT id, name, position, hidden, deleted_at FROM grades ORDER BY id'),
+    $db->all('SELECT id, grade_id, name, position, hidden, deleted_at FROM topics ORDER BY id'),
+    $db->all('SELECT id, topic_id, type, title, data, status, hidden, position, published_at, deleted_at FROM items ORDER BY id'),
+    $db->all('SELECT id, sha256 FROM game_sources ORDER BY id'),
+    $db->all('SELECT id, stored_name, sha256 FROM files ORDER BY id'),
+];
+$check('backup page opens', str_contains($get('/admin/backup')->body, 'הורדת גיבוי'));
+$exported = $get('/admin/backup/content');
+$content = $exported->body;
+$backupData = json_decode($content, true);
+$check('backup holds all content but no password or sessions', ($exported->headers['Cache-Control'] ?? '') === 'no-store' && $backupData['format'] === 'savion-backup'
+    && count($backupData['items']) === (int) $db->value('SELECT COUNT(*) FROM items') && !str_contains($content, 'password') && !str_contains($content, '$2y$'));
+$before = $snapshot();
+$fileBytes = [];
+foreach ($backupData['files'] as $f) {
+    $fileBytes[$f['stored_name']] = $app->handle(new Request('GET', '/admin/backup/file', query: ['id' => (string) $f['id']], server: ['REMOTE_ADDR' => '10.0.0.1']))->body;
+}
+$check('backup can fetch every stored file, also of deleted items', count($fileBytes) === count($backupData['files']) && !in_array('', $fileBytes, true));
+$stage = static function (string $content, array $files) use ($post, $token, $app, $json): string {
+    $job = $json($post('/admin/restore/start', ['csrf' => $token()]))['job'];
+    foreach (str_split($content, 100000) as $seq => $piece) {
+        $post('/admin/restore/chunk', ['csrf' => $token(), 'job' => $job, 'seq' => (string) $seq, 'data' => $piece]);
+    }
+    foreach ($files as $name => $bytes) {
+        $tmp = tempnam(sys_get_temp_dir(), 'rs');
+        file_put_contents($tmp, $bytes);
+        $app->handle(new Request('POST', '/admin/restore/file', post: ['csrf' => $token(), 'job' => $job, 'name' => $name], server: ['REMOTE_ADDR' => '10.0.0.1'],
+            files: ['file' => ['name' => $name, 'tmp_name' => $tmp, 'error' => UPLOAD_ERR_OK, 'size' => strlen($bytes)]]));
+    }
+    return $job;
+};
+// Change things after the backup, then restore and compare.
+$post('/admin/grade', ['csrf' => $token(), 'name' => 'כיתה שתימחק בשחזור']);
+$db->run("UPDATE items SET title = 'שונה אחרי הגיבוי' WHERE id = ?", [$summaryId]);
+$job = $stage($content, $fileBytes);
+$preview = $json($post('/admin/restore/preview', ['csrf' => $token(), 'job' => $job]));
+$check('preview compares the backup with the site', $preview['errors'] === [] && $preview['missing'] === [] && $preview['backup']['items'] < $preview['current']['items'] + 50
+    && $preview['current']['grades'] === $preview['backup']['grades'] + 1);
+$check('restore needs the typed word', str_contains($post('/admin/restore/apply', ['csrf' => $token(), 'job' => $job, 'confirm' => 'כן'])->body, 'שחזור') && $db->value("SELECT COUNT(*) FROM grades WHERE name = 'כיתה שתימחק בשחזור'") == 1);
+$check('restore needs CSRF', $post('/admin/restore/apply', ['csrf' => 'bad', 'job' => $job, 'confirm' => 'שחזור'])->status === 403);
+$db->run("UPDATE settings SET value = ? WHERE name = 'last_backup_at'", [(string) (time() - 4 * 3600)]);
+$check('restore needs a fresh backup first', str_contains($post('/admin/restore/apply', ['csrf' => $token(), 'job' => $job, 'confirm' => 'שחזור'])->body, 'להוריד גיבוי'));
+$get('/admin/backup/content');
+$applied = $post('/admin/restore/apply', ['csrf' => $token(), 'job' => $job, 'confirm' => 'שחזור']);
+$check('restore applies', ($json($applied)['ok'] ?? false) === true);
+$check('restored content equals the backup', $snapshot() === $before);
+$check('restore job is cleaned up', (int) $db->value('SELECT COUNT(*) FROM restore_rows') === 0 && !is_dir($uploadsDir . '/restore/' . $job));
+$check('a used restore job cannot be applied again', $post('/admin/restore/apply', ['csrf' => $token(), 'job' => $job, 'confirm' => 'שחזור'])->status === 400);
+$check('password survives a restore', password_verify($password, (string) $db->value("SELECT value FROM settings WHERE name = 'password_hash'")) && $get('/admin')->status === 200);
+
+$hostile = $backupData;
+$hostile['items'][] = ['id' => 999999, 'topic_id' => $topicId, 'type' => 'link', 'title' => 'x', 'description' => '', 'data' => ['url' => 'javascript:alert(1)'],
+    'status' => 'published', 'hidden' => 0, 'position' => 1, 'created_at' => '2026-01-01 00:00:00', 'updated_at' => '2026-01-01 00:00:00', 'published_at' => null, 'deleted_at' => null];
+$hostile['files'][] = ['id' => 999999, 'stored_name' => '../../index.php', 'original_name' => 'x', 'mime' => 'image/png', 'size' => 1, 'sha256' => str_repeat('0', 64), 'created_at' => '2026-01-01 00:00:00'];
+$job = $stage(json_encode($hostile, JSON_UNESCAPED_UNICODE), $fileBytes);
+$errors = $json($post('/admin/restore/preview', ['csrf' => $token(), 'job' => $job]))['errors'];
+$check('hostile backup is refused with Hebrew reasons', count($errors) === 2 && str_contains($errors[0], 'פגום') && $post('/admin/restore/apply', ['csrf' => $token(), 'job' => $job, 'confirm' => 'שחזור'])->status === 400 && $snapshot() === $before);
+$job = $stage('{"format":"savion-backup","version":1,"grades":[', []);
+$check('damaged backup is refused', str_contains($json($post('/admin/restore/preview', ['csrf' => $token(), 'job' => $job]))['errors'][0] ?? '', 'פגום'));
+$job = $stage($content, array_map(static fn (string $b): string => $b . 'x', $fileBytes));
+$check('a changed file is caught by its checksum', $json($post('/admin/restore/preview', ['csrf' => $token(), 'job' => $job]))['missing'] !== [] || $fileBytes === []);
+$check('a non-image file in the backup is refused', ($json($app->handle(new Request('POST', '/admin/restore/file', post: ['csrf' => $token(), 'job' => $job, 'name' => str_repeat('a', 32) . '.png'],
+    server: ['REMOTE_ADDR' => '10.0.0.1'], files: ['file' => ['name' => 'x', 'tmp_name' => (static function () { $t = tempnam(sys_get_temp_dir(), 'rs'); file_put_contents($t, '<?php'); return $t; })(), 'error' => UPLOAD_ERR_OK, 'size' => 5]])))['error'] ?? '') !== '');
+$post('/admin/restore/cancel', ['csrf' => $token(), 'job' => $job]);
+$check('cancel removes the staged files', !is_dir($uploadsDir . '/restore/' . $job));
+$check('a newer backup version is refused', str_contains(\App\Backup\Backup::validate(['format' => 'savion-backup', 'version' => 99])[0][0], 'גרסה חדשה'));
+
 // --- Editing, ordering, hiding, recycle bin, grades and topics
 $deckId = (int) $db->value("SELECT MIN(id) FROM items WHERE type = 'deck' AND deleted_at IS NULL");
 $deckRow = static fn (): array => $db->one('SELECT * FROM items WHERE id = ?', [$deckId]);
@@ -301,7 +470,18 @@ $post('/admin/grade/up', ['csrf' => $token(), 'id' => (string) $newGrade]);
 $check('grades can be reordered', $gradeOrder()[1] === $newGrade);
 $check('structure actions need CSRF', $post('/admin/grade/delete', ['csrf' => 'bad', 'id' => (string) $newGrade])->status === 403);
 $check('unknown actions are not found', $post('/admin/grade/publish', ['csrf' => $token(), 'id' => (string) $newGrade])->status === 404);
-$check('admin pages have no stray English words', preg_match('/>[^<]*\b(?:Edit|Delete|Save|Cancel|Restore|Hide|Show|Move|Error)\b/', $get('/admin')->body . $get('/admin/structure')->body . $get('/admin/bin')->body) === 0);
+$check('admin pages have no stray English words', preg_match('/>[^<]*\b(?:Edit|Delete|Save|Cancel|Restore|Hide|Show|Move|Error)\b/', implode('', array_map(static fn (string $path): string => $get($path)->body, ['/admin', '/admin/structure', '/admin/bin', '/admin/guide', '/admin/password', '/admin/link', '/admin/summary', '/admin/game', '/admin/deck', '/admin/topic']))) === 0);
+$visible = static fn (string $html): string => html_entity_decode(preg_replace('/\s+/', ' ', strip_tags((string) preg_replace('#<(script|style|textarea)\b.*?</\1>#s', '', $html))), ENT_QUOTES | ENT_HTML5, 'UTF-8');
+$englishWords = [];
+foreach (['/admin', '/admin/structure', '/admin/bin', '/admin/guide', '/admin/password', '/admin/link', '/admin/summary', '/admin/game', '/admin/deck', '/admin/topic', '/', "/topic/$topicId", '/search?q=x', '/nope'] as $path) {
+    [$pathOnly, $q] = array_pad(explode('?q=', $path), 2, null);
+    $html = $q === null ? $get($pathOnly)->body : $search($q);
+    preg_match_all('/\b[A-Za-z]{3,}\b/', $visible($html), $found);
+    foreach (array_diff($found[0], ['Google', 'Gemini', 'HTML', 'JPG', 'PNG', 'WEBP', 'GIF', 'PDF', 'MB', 'https', 'scouts', 'Slides', 'PowerPoint', 'Drive', 'PhET', 'html', 'game', /* the hostile topic name added above */ 'script']) as $word) {
+        $englishWords[$path . ': ' . $word] = true;
+    }
+}
+$check('no English words in visible text of admin and student pages' . ($englishWords === [] ? '' : ' (' . implode(', ', array_keys($englishWords)) . ')'), $englishWords === []);
 
 $session->data['auth']['seen'] = time() - 9 * 3600;
 $check('idle session expires', ($get('/admin')->headers['Location'] ?? '') === '/admin/login');
@@ -311,6 +491,10 @@ $post('/admin/item/hide', ['csrf' => $token(), 'id' => (string) $deckId]);
 $check('signed-out teachers cannot change grades or items', (int) $db->value('SELECT COUNT(*) FROM grades WHERE deleted_at IS NULL') === $before
     && (int) $deckRow()['hidden'] === 0);
 $check('signed-out teachers cannot open the bin', ($get('/admin/bin')->headers['Location'] ?? '') === '/admin/login');
+$jobsBefore = (int) $db->value('SELECT COUNT(*) FROM restore_jobs');
+$check('signed-out visitors cannot download a backup', ($get('/admin/backup/content')->headers['Location'] ?? '') === '/admin/login'
+    && in_array($post('/admin/restore/start', ['csrf' => $token()])->status, [303, 403], true)
+    && (int) $db->value('SELECT COUNT(*) FROM restore_jobs') === $jobsBefore);
 
 $get('/admin/login');
 for ($i = 0; $i < 5; $i++) {
@@ -338,6 +522,13 @@ $secretConfig = new Config(['db' => ['user' => 'dbuser', 'password' => 's3cret-p
 $logged = ErrorLog::describe(new PDOException("Access denied for user 'dbuser'@'10.1.1.1' s3cret-pass"), $secretConfig);
 $check('log hides config values', !str_contains($logged, 'dbuser') && !str_contains($logged, 's3cret') && str_contains($logged, 'Access denied'));
 $check('log withholds parse messages', !str_contains(ErrorLog::describe(new ParseError('unexpected s3cret'), null), 's3cret'));
+
+// Remove the temporary uploads folder and everything in it.
+$it = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($uploadsDir, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::CHILD_FIRST);
+foreach (is_dir($uploadsDir) ? $it : [] as $entry) {
+    $entry->isDir() ? rmdir($entry->getPathname()) : unlink($entry->getPathname());
+}
+@rmdir($uploadsDir);
 
 echo "\n$passed passed, $failed failed\n";
 exit($failed === 0 ? 0 : 1);

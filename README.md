@@ -28,8 +28,12 @@ Full detail: `docs/plan.md`, section "Status".
 | HTML games: upload, sandboxed player, inline on topic pages, shared progress, fullscreen | Built and tested locally, not yet deployed |
 | Gemini prompts for summaries and games ("העתקת הנחיה ל-Gemini") | Built and tested locally, not yet tried in real Gemini |
 | Summaries with Gemini import ("ייבוא חכם"), card editor, student summary pages | Built and tested locally, not yet deployed |
-| Drag reorder, links and files, search, backup and restore, teacher guide | Planned |
-| GitHub Actions test and FTPS deploy workflows | Planned (deploys are by hand today) |
+| Admin "קישור או קובץ": https links, image and PDF uploads served through PHP | Built and tested locally, not yet deployed |
+| Student search, "נוספו לאחרונה", grade pages | Built and tested locally, not yet deployed |
+| Change password, Hebrew teacher guide in the admin | Built and tested locally, not yet deployed |
+| Backup and restore (browser-built ZIP, staged and previewed restore) | Built and tested locally, not yet deployed |
+| Drag reorder, sample content, diagnostics page | Planned |
+| GitHub Actions test and FTPS deploy workflows | Written; deploy not yet run (needs the FTP secrets) |
 
 ## How teachers use Gemini (the design)
 
@@ -116,12 +120,14 @@ public/                 uploaded to htdocs/ on the host
   app/Auth/             sessions, login, CSRF, rate limit
   app/Content/          grades, topics, items; student pages read only visible content
   app/Slides/           Google Slides link parsing and embed URLs
+  app/Files/            image and PDF uploads (stored in uploads/files, served by PHP)
   app/Games/            game upload checks
   app/Summaries/        Gemini prompts and the summary reader (format: docs/gemini-formats.md)
   app/migrations/       numbered, additive, run automatically on the first request
   app/templates/        student, admin and error pages (Hebrew)
   assets/               css, js (topic.js: inline game frames; player.js: sandbox and storage shim), fonts, images
 tests/run.php           dependency-free test runner
+.github/workflows/      test.yml (every push), deploy.yml (by hand: tests, then FTPS upload)
 tools/dev.ps1           local database + site, or tests (Windows)
 tools/dev.sh            the same for Linux and macOS
 tools/router.php        router for PHP's built-in server
@@ -167,6 +173,26 @@ SAVION_TEST_DB_PASSWORD= SAVION_TEST_DB_NAME=savion_test php tests/run.php
 php -S 127.0.0.1:8080 -t public tools/router.php
 ```
 
+## Deploy from GitHub (FTPS)
+
+`.github/workflows/deploy.yml` runs only when started by hand, and only from `main`. It runs the tests,
+then uploads `public/` to `htdocs/` over FTPS (encrypted FTP, port 21). It never uploads, replaces or deletes
+`htdocs/config/` or `htdocs/uploads/`, and never wipes the folder.
+
+One-time setup:
+1. In dash.infinityfree.com open the hosting account and find **FTP Details**: the FTP hostname
+   (`ftpupload.net`), the FTP username (`if0_...`) and the FTP password (the hosting account password).
+2. On GitHub: repository **Settings → Secrets and variables → Actions → New repository secret**. Create
+   `FTP_SERVER`, `FTP_USERNAME` and `FTP_PASSWORD` with those values. Type them only there.
+
+To deploy: **Actions → Deploy → Run workflow** (branch `main`). Then open the site in your browser: the host's
+browser check stops GitHub from testing it.
+
+How it works: the action keeps a list of what it uploaded in `htdocs/.ftp-deploy-sync-state.json` (blocked
+from the web by `.htaccess`) and later uploads only changes. The first run uploads everything. It only deletes
+files it uploaded itself and that were later removed from `public/`. If the connection fails, check the log;
+do not switch to plain `ftp` without deciding that unencrypted upload is acceptable.
+
 ## Deploy by hand
 
 1. In the InfinityFree control panel, create a MySQL database.
@@ -191,4 +217,21 @@ and a new password, and old sessions stay signed out.
 
 ## Backups
 
-The in-site backup is not built yet. Until it is, export the database from phpMyAdmin.
+In the admin, "גיבוי" → "הורדת גיבוי" downloads one ZIP with all content: grades, topics, every item (drafts and
+the recycle bin included), game sources and uploaded files. It holds no password, sessions or config. The ZIP is
+built in the browser from `/admin/backup/content` and `/admin/backup/file?id=N`, so the server needs no ZipArchive.
+
+**Restore** (same screen): choose the ZIP, press "בדיקת הגיבוי". The browser sends it in pieces to staging tables
+(`restore_jobs`, `restore_rows`) and files to `uploads/restore/<job>/`; the server validates everything with the same
+rules as normal editing and shows current vs backup counts. Nothing changes until the teacher types "שחזור", and
+only if a backup of the current state was downloaded in the last three hours. Then all content is replaced in one
+transaction. Files are copied in before the transaction and old files are never deleted, so a failed restore leaves
+the site as it was. The password and sessions are untouched.
+
+A phpMyAdmin export (Export → SQL) is a second safety net; it does not include `uploads/`.
+
+Tests: the PHP suite covers a full round trip and hostile or damaged backups; the ZIP code has its own tests:
+
+```sh
+node --test 'tests/js/*.test.mjs'
+```

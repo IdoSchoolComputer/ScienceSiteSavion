@@ -207,6 +207,38 @@ Paste box for game code; printable summaries; QR code per topic for the projecto
 
 At the owner's request, only a minimal working core was built first (2026-11-29). Continue from here.
 
+### Backup and restore, built on 2026-12-02 (198 PHP checks + 9 ZIP tests)
+
+- **"גיבוי"** in the admin nav (`/admin/backup`). Backup: the browser fetches `/admin/backup/content` (all grades, topics, items incl. drafts and bin, game sources, file metadata; never password, sessions or config) and each file from `/admin/backup/file?id=N`, builds an uncompressed ZIP with `assets/js/zip.js`, and downloads `savion-science-backup-YYYY-MM-DD.zip`. The download time is recorded (`settings.last_backup_at`).
+- Restore: the ZIP is read in the browser; `content.json` goes to `restore_rows` in pieces (migration 003), files to `uploads/restore/<job>/` (checked by content). Preview validates with the editing rules (`Backup::validate`), checks file checksums, and shows current vs backup counts. Apply needs the typed word "שחזור" and a backup downloaded in the last 3 hours; files are copied in first, then one transaction replaces all content; old files are never deleted; the job and staging are removed; a job can be used once.
+- Tests: full round trip through the routes (restored data equals the backup), typed word, CSRF, fresh-backup rule, hostile backup (javascript: link, `../` file name), damaged JSON, changed file bytes, non-image file, cancel, newer format version, signed-out access. `tests/js/zip.test.mjs`: round trip, CRC, damaged, cut-off, unsafe and duplicate names, compressed entries, bad offsets, entry limit; added as a `js` job in `test.yml`.
+- Checked in Chromium at phone size: download, change, check (preview table), refuse without the word, restore (home page identical to before), damaged ZIP message.
+- **Exception to "no English"**: the downloaded file is named `savion-science-backup-….zip`; a Hebrew name came out as "download" in headless Chromium, so I chose the reliable name.
+- **To verify on the live host**: PHP upload and post limits for restore pieces (512 KB) and files; time for a backup with the four games (~1.4 MB) and some images.
+
+### Password change, teacher guide, PowerPoint links, built on 2026-12-02 (179 automated checks)
+
+- **"החלפת סיסמה"** (`/admin/password`, linked next to "יציאה"): needs the current password, rate-limited, min 8 characters; stores a new hash and a new session generation, so every other device is signed out while this one stays in. Tested with a second signed-in device.
+- **"מדריך למורים"** (`/admin/guide`, in the admin nav): short Hebrew sections for decks (sharing and the private-window check), summaries with Gemini, games with Gemini (sandbox limits), links and files, editing and the bin, grades and topics, working together, password and safety. Backup is not in it yet (not built).
+- **Deck form**: a PowerPoint link from Drive, or one opened in Slides without converting (`rtpof=true`), gets the "שמירה כ-Google Slides" advice instead of being saved.
+- **Test**: the visible text of 14 admin and student pages is scanned for English words (brand names allowed).
+
+### Search, recently added, grade pages, built on 2026-12-02 (166 automated checks)
+
+- Home: search box in the hero and a "נוספו לאחרונה" list (6 newest published materials). Grade headings link to `/grade/N`, which lists the grade's topics; topic breadcrumbs link there too.
+- `/search?q=`: every word (2+ letters, up to 6) must appear in the title, topic, grade or summary text; `%` and `_` are literal. Results: matching topics, then materials with grade and topic. Only visible content; drafts never appear. Checked at phone and desktop size, no cookies set for visitors.
+- Item data JSON is now stored with Hebrew unescaped (so summary text is searchable). Older rows written with `\u` escapes are still read correctly but their summary text is not searchable until saved again (only the local test data had any).
+
+### Links and files, built on 2026-12-02 (155 automated checks)
+
+- **Admin "קישור או קובץ"** (`/admin/link`): title, topic, and either an `https://` link or one image (JPG, PNG, WEBP, GIF) or PDF, up to the smaller of 10 MB and PHP's upload limits. A Google Slides link is sent to "מצגת" instead. Publish or draft; edit (title, topic, link), hide, duplicate, reorder and bin like other items.
+- **Checks**: extension and real content must agree (magic bytes; no `fileinfo` needed); Hebrew errors for too big, wrong type, both or neither given. Stored as `uploads/files/<32 hex>.<ext>`, original name kept only for display (paths and direction marks removed). `uploads/.htaccess` (Require all denied) is created as a second guard; the main `.htaccess` already blocks `uploads/`.
+- **Serving**: `/file/N` (item ID) only for visible items, drafts for a signed-in teacher (no-store); `nosniff`; images with `default-src 'none'; sandbox`; PDFs keep the default policy so the browser viewer works. Students get no session.
+- **Topic page**: "קישורים וקבצים" section: images inline, PDFs with size, links open in a new tab with `noopener noreferrer`.
+- **Hebrew file picker** on the game and file forms (own "בחירת קובץ" button and "לא נבחר קובץ"), checked with an English-language browser.
+- Config gained optional `uploads_dir` (tests use a temporary folder).
+- **To verify on the live host**: PHP upload limits (the form shows the real limit), that `uploads/files` is created and blocked, PDF opening on phones.
+
 ### Summaries and Gemini prompts, built on 2026-12-02 (137 automated checks; on branch `claude/awesome-carson-rialhe`)
 
 - **Admin "סיכום"** (`/admin/summary`): step 1 copies a Hebrew Gemini prompt filled with grade, topic, length and level (menus update it by themselves; a button without JavaScript). Step 2, "ייבוא חכם", takes Gemini's whole reply. Also "כתיבת סיכום בלי Gemini".
@@ -216,7 +248,7 @@ At the owner's request, only a minimal working core was built first (2026-11-29)
 - `docs/gemini-formats.md` documents the format, what the reader tolerates and what it refuses to guess.
 - Checked in Chromium at iPhone size: copy button fills the clipboard, messy reply imports, problems show on the right card, published page renders `230 V`, `P = V · I`, `H₂O` correctly; no English text, no horizontal scroll, no script errors.
 - **Owner to do**: paste both copied prompts into real Gemini and send the replies (or problems) back, as the brief asks. Also check whether a teacher can get an `.html` file out of Gemini on a phone.
-- **Not built**: images inside summaries (needs uploads), the sample summary and sample game deletable in one click, search over summaries.
+- **Not built**: images inside summaries (uploads now exist; the editor needs an image block), the sample summary and sample game deletable in one click, search over summaries.
 
 ### Admin management, built on 2026-12-02 (97 automated checks; local only, not pushed or deployed)
 
@@ -260,23 +292,23 @@ Changes agreed with the owner, which win over the earlier text of this plan:
 
 Stage a leftovers
 - (Done: official logo, browser icons and logo-based palette.)
-- Change-password screen; diagnostics page (PHP version, extensions, limits, InnoDB, writability, HTTPS detection).
+- (Done: change-password screen.) Diagnostics page (PHP version, extensions, limits, InnoDB, writability, HTTPS detection).
 - Separate rate-limit counter for previously trusted browsers, and the global limit (today: per IP only, so a shared school IP can delay teachers up to 5 minutes).
 - Custom Hebrew messages for any browser-default validation; `ErrorDocument` pages in `.htaccess`.
 
 Stage b leftovers
 - (Done 2026-12-02: edit, duplicate, hide/show, reorder with buttons, recycle bin, conflict warning, grades and topics manager.) Drag reorder still to do.
-- Links, images and PDF uploads; grade page; recently added; search; deck viewer page.
-- Deck title auto-fill; message for Drive PowerPoint links; remember last grade as well as topic.
+- (Done: links, images and PDF uploads, grade page, recently added, search.) Deck viewer page.
+- (Done: Drive PowerPoint message; last grade remembered.) Deck title auto-fill.
 - Timed phone-size deck add and a visual phone and desktop walk-through (not done).
 
 Stage c (games and summaries done locally, see above)
 - One sample game and sample summary, deletable in one click.
 - Owner's real-Gemini test of both prompts, then fixes.
 
-Stage d (not started)
-- Browser-side backup and restore with `node:test` tests (needs `restore_jobs` and `restore_rows` migration).
-- Hebrew teacher guide inside the admin; README sections for backup/restore and the deploy workflow (the rest of the README is written); accessibility pass; check every screen for English and RTL.
+Stage d
+- (Done: browser-side backup and restore with `node:test` tests.)
+- (Done: Hebrew teacher guide, including backup.) README sections for backup/restore and the deploy workflow (the rest of the README is written); accessibility pass; check every screen for English and RTL.
 
 Stage e
 - `.github/workflows/test.yml` and `deploy.yml`, GitHub Secrets, push (ask first).
@@ -290,7 +322,7 @@ Stage e
 - Seen live: HTTPS, rewrite rules, Hebrew error page, CSS and fonts, long cache headers, `app/` and `config/` blocked. Not yet verified: database connection, migrations, setup, login, decks (all need the owner's config), PHP version, InnoDB.
 - Blocked and unknown pages: a blocked path redirects to the host's own (English) error page.
 - The host's placeholder `htdocs/index2.html` is still there (English; owner may delete it).
-- Last recorded on the live host: code up to commit 94243c4. GitHub `main` is now ahead (games and docs, up to a63982f); the games are not deployed. FTP deploy workflow not set up.
+- Last recorded on the live host: code up to commit 94243c4. GitHub `main` is now ahead (games and docs, up to a63982f); the games are not deployed. FTP deploy workflow written on 2026-12-02 (`.github/workflows/test.yml`, `deploy.yml`: manual, FTPS, excludes `config/**` and `uploads/**`, action pinned by commit to v4.4.0); not yet run, needs the owner's GitHub Secrets `FTP_SERVER`, `FTP_USERNAME`, `FTP_PASSWORD`.
 - Fixed on the live host: `app/Config.php` had been left out by a case-insensitive ignore rule. A private log (`uploads/private/errors.log`) was added.
 - Verified live (2026-11-29): database connection, migrations, seed, home page, all five topic pages, a deck rendering, redirect to setup. Still to verify live: setup, login, adding content, PHP version, InnoDB, signed-out and school-network deck access, phone.
 - Added: quick links bar, the official logo (`assets/logo.webp`, 170x150, white background) with browser icons, and a palette taken from it. A higher-resolution logo would look sharper on a projector.

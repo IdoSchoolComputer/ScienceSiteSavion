@@ -165,3 +165,46 @@ textarea.prompt { font-size: .9rem; background: var(--bg); }
 .summary-tile small { font-weight: 400; font-size: .95rem; color: var(--muted); }
 #summaries { margin-top: 2rem; }
 @media print { .top, .quick, .crumbs, .btn { display: none; } }
+
+/* Links and files */
+.label { display: block; margin-block: .75rem .25rem; font-weight: 600; }
+.file-picker { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin: 0; padding: .6rem; border: 1px dashed #767676; border-radius: .6rem; background: #fff; font-weight: 400; cursor: pointer; }
+.file-input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.file-input:focus-visible + .btn { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+.file-name { color: var(--muted); overflow-wrap: anywhere; }
+.or { margin: 1rem 0 0; font-weight: 700; text-align: center; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+#resources { margin-top: 2rem; }
+.resources { display: grid; gap: .6rem; padding: 0; list-style: none; }
+.resources > li > a { display: block; padding: .8rem 1rem; background: var(--card); border: 1px solid var(--line); border-radius: .75rem; font-weight: 600; text-decoration: none; }
+.resources > li > a:hover { background: var(--yellow-soft); }
+.resources small { color: var(--muted); font-weight: 400; }
+.resource-image figure { margin: 0; padding: .75rem; background: var(--card); border: 1px solid var(--line); border-radius: .75rem; }
+.resource-image img { display: block; max-width: 100%; height: auto; max-height: 70vh; margin-inline: auto; border-radius: .5rem; }
+.resource-image figcaption { margin-top: .5rem; font-weight: 600; }
+
+/* Search, recent materials, grade page */
+.search { display: flex; gap: .5rem; width: min(100%, 30rem); margin-top: .75rem; }
+.search input { flex: 1; min-width: 0; }
+.search button { margin: 0; flex: none; }
+.grade h2 a { color: inherit; text-decoration: none; }
+.grade h2 a:hover { text-decoration: underline; }
+.recent { margin-top: 2.5rem; }
+.item-list { display: grid; gap: .5rem; padding: 0; list-style: none; }
+.item-list a { display: grid; gap: .1rem; padding: .75rem 1rem; background: var(--card); border: 1px solid var(--line); border-radius: .75rem; color: var(--ink); text-decoration: none; }
+.item-list a:hover { background: var(--yellow-soft); }
+.item-list .type, .item-list small { color: var(--muted); font-size: .9rem; }
+
+/* Teacher guide */
+.guide details { margin-block: .6rem; padding: .25rem 1rem; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
+.guide summary { font-weight: 700; font-size: 1.1rem; }
+.guide li { margin-block: .35rem; }
+
+/* Backup and restore */
+.progress:empty { display: none; }
+.progress { font-weight: 600; }
+.progress.bad { color: var(--danger); }
+.progress.good { color: var(--green); }
+.compare { width: 100%; border-collapse: collapse; margin-block: .5rem 1rem; }
+.compare th, .compare td { padding: .45rem .6rem; border-bottom: 1px solid var(--line); text-align: start; }
+.compare td { font-variant-numeric: tabular-nums; }

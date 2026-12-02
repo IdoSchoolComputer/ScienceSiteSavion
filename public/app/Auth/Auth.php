@@ -89,6 +89,49 @@ final class Auth
         return null;
     }
 
+    /**
+     * Needs the current password. Every other signed-in device is signed out; this one stays signed in.
+     * @return string|null Hebrew error, or null on success
+     */
+    public function changePassword(string $current, string $password, string $confirm, string $ip, ?int $now = null): ?string
+    {
+        $hash = $this->settings->get('password_hash');
+        if ($hash === null) {
+            return 'המערכת עדיין לא הוגדרה.';
+        }
+        $bucket = 'change:' . hash('sha256', $ip);
+        $wait = $this->limiter->attempt($bucket, $now);
+        if ($wait > 0) {
+            return self::waitMessage($wait);
+        }
+        if (strlen($current) > self::MAX_PASSWORD_BYTES || !password_verify($current, $hash)) {
+            return 'הסיסמה הנוכחית שגויה.';
+        }
+        if (mb_strlen($password) < self::MIN_PASSWORD_LENGTH) {
+            return 'הסיסמה החדשה צריכה לכלול לפחות ' . self::MIN_PASSWORD_LENGTH . ' תווים.';
+        }
+        if (strlen($password) > self::MAX_PASSWORD_BYTES) {
+            return 'הסיסמה החדשה ארוכה מדי.';
+        }
+        if ($password !== $confirm) {
+            return 'שתי הסיסמאות החדשות אינן זהות.';
+        }
+        if ($password === $current) {
+            return 'הסיסמה החדשה זהה לישנה.';
+        }
+        $this->limiter->clear($bucket);
+        $generation = bin2hex(random_bytes(16));
+        $this->settings->set('password_hash', password_hash($password, PASSWORD_DEFAULT));
+        $this->settings->set('session_generation', $generation);
+        $this->session->regenerate();
+        $auth = $this->session->get('auth');
+        if (is_array($auth)) {
+            $auth['generation'] = $generation;
+            $this->session->set('auth', $auth);
+        }
+        return null;
+    }
+
     public function check(?int $now = null): bool
     {
         $now ??= time();

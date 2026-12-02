@@ -32,11 +32,71 @@ final class Content
         return $grades;
     }
 
+    /** A visible grade with its visible topics. @return array<string,mixed>|null */
+    public function visibleGrade(int $id): ?array
+    {
+        foreach ($this->tree() as $grade) {
+            if ((int) $grade['id'] === $id) {
+                return $grade;
+            }
+        }
+        return null;
+    }
+
+    /** The newest published materials, for the home page. @return list<array<string,mixed>> */
+    public function recent(int $limit = 6): array
+    {
+        return $this->db->all(
+            'SELECT i.id, i.type, i.title, i.published_at, t.id AS topic_id, t.name AS topic_name, g.name AS grade_name
+             FROM ' . self::JOINED . ' WHERE ' . self::VISIBLE . '
+             ORDER BY i.published_at DESC, i.id DESC LIMIT ' . max(1, min(50, $limit))
+        );
+    }
+
+    /**
+     * Visible materials and topics whose title, topic, grade or summary text contains the words.
+     * Every word must appear somewhere (title, topic, grade or summary text).
+     * @return array{topics:list<array<string,mixed>>,items:list<array<string,mixed>>}
+     */
+    public function search(string $query): array
+    {
+        $words = array_slice(array_values(array_filter(preg_split('/\s+/u', trim($query)) ?: [], static fn (string $w): bool => mb_strlen($w) >= 2)), 0, 6);
+        if ($words === []) {
+            return ['topics' => [], 'items' => []];
+        }
+        $like = static fn (string $word): string => '%' . addcslashes($word, '%_\\') . '%';
+        $itemWhere = [];
+        $itemParams = [];
+        $topicWhere = [];
+        $topicParams = [];
+        foreach ($words as $word) {
+            $itemWhere[] = "(i.title LIKE ? OR t.name LIKE ? OR g.name LIKE ? OR (i.type = 'summary' AND i.data LIKE ?))";
+            // Summary text is stored as JSON, where Hebrew is written as \u escapes unless saved unescaped.
+            array_push($itemParams, $like($word), $like($word), $like($word), $like(trim(json_encode($word, JSON_UNESCAPED_UNICODE), '"')));
+            $topicWhere[] = '(t.name LIKE ? OR g.name LIKE ?)';
+            array_push($topicParams, $like($word), $like($word));
+        }
+        return [
+            'topics' => $this->db->all(
+                'SELECT t.id, t.name, g.name AS grade_name FROM topics t JOIN grades g ON g.id = t.grade_id
+                 WHERE t.hidden = 0 AND t.deleted_at IS NULL AND g.hidden = 0 AND g.deleted_at IS NULL AND '
+                . implode(' AND ', $topicWhere) . ' ORDER BY g.position, g.id, t.position, t.id LIMIT 20',
+                $topicParams
+            ),
+            'items' => $this->db->all(
+                'SELECT i.id, i.type, i.title, t.id AS topic_id, t.name AS topic_name, g.name AS grade_name
+                 FROM ' . self::JOINED . ' WHERE ' . self::VISIBLE . ' AND ' . implode(' AND ', $itemWhere) . '
+                 ORDER BY g.position, g.id, t.position, t.id, i.position, i.id LIMIT 40',
+                $itemParams
+            ),
+        ];
+    }
+
     /** @return array<string,mixed>|null */
     public function visibleTopic(int $id): ?array
     {
         return $this->db->one(
-            'SELECT t.id, t.name, g.name AS grade_name FROM topics t JOIN grades g ON g.id = t.grade_id
+            'SELECT t.id, t.name, g.id AS grade_id, g.name AS grade_name FROM topics t JOIN grades g ON g.id = t.grade_id
              WHERE t.id = ? AND t.hidden = 0 AND t.deleted_at IS NULL AND g.hidden = 0 AND g.deleted_at IS NULL',
             [$id]
         );
@@ -51,6 +111,45 @@ final class Content
             [$topicId]
         );
         return array_map(self::withDeck(...), $rows);
+    }
+
+    /** Published links and files of a topic, with their stored data. @return list<array<string,mixed>> */
+    public function visibleResources(int $topicId): array
+    {
+        $rows = $this->db->all(
+            'SELECT i.id, i.type, i.title, i.data, f.mime, f.size FROM ' . self::JOINED . "
+             LEFT JOIN files f ON i.type = 'file' AND f.id = CAST(JSON_UNQUOTE(JSON_EXTRACT(i.data, '$.file_id')) AS UNSIGNED)
+             WHERE " . self::VISIBLE . " AND i.type IN ('link', 'file') AND i.topic_id = ? ORDER BY i.position, i.id",
+            [$topicId]
+        );
+        foreach ($rows as &$row) {
+            $row['data'] = json_decode((string) $row['data'], true) ?: [];
+        }
+        return $rows;
+    }
+
+    /** The stored file behind a file item, if a student (or, for drafts, a teacher) may see it. */
+    public function fileOfItem(int $itemId, bool $includeDrafts): ?int
+    {
+        $visible = $includeDrafts ? 'i.deleted_at IS NULL AND t.deleted_at IS NULL AND g.deleted_at IS NULL' : self::VISIBLE;
+        $data = $this->db->value('SELECT i.data FROM ' . self::JOINED . " WHERE $visible AND i.type = 'file' AND i.id = ?", [$itemId]);
+        if (!is_string($data)) {
+            return null;
+        }
+        $id = (int) ((json_decode($data, true) ?: [])['file_id'] ?? 0);
+        return $id > 0 ? $id : null;
+    }
+
+    /** A link or file item. @param array<string,mixed> $data url, or file_id */
+    public function addResource(int $topicId, string $type, string $title, array $data, bool $publish): int
+    {
+        $position = (int) $this->db->value('SELECT COALESCE(MAX(position), 0) + 1 FROM items WHERE topic_id = ?', [$topicId]);
+        $this->db->run(
+            "INSERT INTO items (topic_id, type, title, description, data, status, position, created_at, updated_at, published_at)
+             VALUES (?, ?, ?, '', ?, ?, ?, NOW(), NOW(), IF(? = 1, NOW(), NULL))",
+            [$topicId, $type === 'file' ? 'file' : 'link', $title, json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $publish ? 'published' : 'draft', $position, $publish ? 1 : 0]
+        );
+        return $this->db->lastId();
     }
 
     /** @return list<array<string,mixed>> published summaries of a topic, with their abstract */
@@ -95,7 +194,7 @@ final class Content
         $this->db->run(
             "INSERT INTO items (topic_id, type, title, description, data, status, position, created_at, updated_at, published_at)
              VALUES (?, 'summary', ?, '', ?, ?, ?, NOW(), NOW(), IF(? = 1, NOW(), NULL))",
-            [$topicId, $title, json_encode($data, JSON_THROW_ON_ERROR), $publish ? 'published' : 'draft', $position, $publish ? 1 : 0]
+            [$topicId, $title, json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $publish ? 'published' : 'draft', $position, $publish ? 1 : 0]
         );
         return $this->db->lastId();
     }
@@ -259,7 +358,7 @@ final class Content
             $this->db->run(
                 'UPDATE items SET title = ?, topic_id = ?, data = ?, position = COALESCE(?, position),
                  updated_at = NOW(), version = version + 1 WHERE id = ?',
-                [(string) $changes['title'], $topicId, json_encode($data, JSON_THROW_ON_ERROR), $position, $id]
+                [(string) $changes['title'], $topicId, json_encode($data, JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE), $position, $id]
             );
             return true;
         });

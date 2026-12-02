@@ -65,3 +65,27 @@ function text_with_ltr(string $text): string
     }
     return $out . e(substr($text, $offset));
 }
+
+/** "2.4MB" or "350KB", for file lists. */
+function file_size_text(int $bytes): string
+{
+    return $bytes >= 1048576 ? round($bytes / 1048576, 1) . 'MB' : max(1, (int) round($bytes / 1024)) . 'KB';
+}
+
+/** Where a student opens a material: summaries and files have their own page, the rest live on the topic page. */
+function item_url(array $item): string
+{
+    return match ($item['type']) {
+        'summary' => '/summary/' . (int) $item['id'],
+        'file' => '/file/' . (int) $item['id'],
+        'game' => '/topic/' . (int) $item['topic_id'] . '#game-' . (int) $item['id'],
+        'deck' => '/topic/' . (int) $item['topic_id'] . '#decks',
+        default => '/topic/' . (int) $item['topic_id'] . '#resources',
+    };
+}
+
+/** Icon and Hebrew name of a material type. */
+function item_type(string $type): string
+{
+    return ['deck' => '📑 מצגת', 'game' => '🎮 משחק', 'summary' => '📝 סיכום', 'link' => '🔗 קישור', 'file' => '📎 קובץ'][$type] ?? '';
+}
