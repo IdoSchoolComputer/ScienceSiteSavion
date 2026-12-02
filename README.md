@@ -17,7 +17,7 @@ step. Hosted on InfinityFree (free plan). This is an early core, not the finishe
 
 ## Status at a glance
 
-Full detail: `docs/plan.md`, section "Status".
+Full detail and next steps: `docs/status.md`.
 
 | Area | State |
 |---|---|
@@ -38,7 +38,7 @@ Full detail: `docs/plan.md`, section "Status".
 
 ## How teachers use Gemini (the design)
 
-Teachers never see code, JSON or English field names. The flow, described fully in `docs/plan.md`:
+Teachers never see code, JSON or English field names. The flow, described fully in `docs/plan.md` and `docs/gemini-formats.md`:
 
 1. **Copy a prompt.** A button, "העתקת הנחיה ל-Gemini", copies a Hebrew prompt already filled in with the grade,
    topic, length and level, with room for the teacher to paste or attach lesson material.
@@ -88,7 +88,8 @@ The repo is written so an agent (or a person) can start cold. Read these first, 
 |---|---|
 | `CLAUDE.md` | The non-negotiable rules. Loaded automatically by Claude Code. |
 | `docs/brief.md` | The owner's original brief. Its last section, "Changes agreed during planning", wins over the rest. |
-| `docs/plan.md` | The approved design, build stages, and the "Status" section: what is done, what is next, what is unverified. |
+| `docs/status.md` | What is done, live, unverified and next. Start here. |
+| `docs/plan.md` | The approved design: architecture, sandbox and security rules, hosting limits, build stages. |
 
 Rules an agent must follow (summarised from `CLAUDE.md`; that file is the source of truth):
 
@@ -103,7 +104,7 @@ Rules an agent must follow (summarised from `CLAUDE.md`; that file is the source
 
 Good habits for agent sessions:
 
-- **Update the "Status" section of `docs/plan.md`** when you finish or change something, so the next session
+- **Update `docs/status.md`** in the same commit when you finish or change something, so the next session
   knows where things stand. Note what you verified and what you could not.
 - Run the tests before committing (see below) and add tests for new behaviour, especially anything touching
   login, CSRF, visibility, Slides links, game uploads or the Gemini parser.
