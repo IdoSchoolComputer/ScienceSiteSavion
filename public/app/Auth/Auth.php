@@ -13,6 +13,8 @@ final class Auth
     public const ABSOLUTE_LIFETIME = 24 * 3600;
     public const MIN_PASSWORD_LENGTH = 8;
     private const MAX_PASSWORD_BYTES = 72; // bcrypt ignores anything longer
+    /** Failed logins per hour from all unknown browsers together, before everyone unknown waits. */
+    public const GLOBAL_FREE_ATTEMPTS = 50;
 
     public function __construct(
         private Settings $settings,
@@ -63,16 +65,24 @@ final class Auth
         return null;
     }
 
-    /** @return string|null Hebrew error, or null on success */
-    public function logIn(string $password, string $ip, ?int $now = null): ?string
+    /**
+     * A browser that signed in before ($device, from TrustedDevice) has its own counter, so guesses
+     * from others on a shared school address cannot lock it out. Unknown browsers are counted per
+     * address and, against guessing from many addresses, all together.
+     * @return string|null Hebrew error, or null on success
+     */
+    public function logIn(string $password, string $ip, ?string $device = null, ?int $now = null): ?string
     {
         $now ??= time();
         $hash = $this->settings->get('password_hash');
         if ($hash === null) {
             return 'המערכת עדיין לא הוגדרה.';
         }
-        $bucket = 'ip:' . hash('sha256', $ip);
+        $bucket = $device !== null ? 'device:' . hash('sha256', $device) : 'ip:' . hash('sha256', $ip);
         $wait = $this->limiter->attempt($bucket, $now);
+        if ($wait === 0 && $device === null) {
+            $wait = $this->limiter->attempt('global', $now, self::GLOBAL_FREE_ATTEMPTS);
+        }
         if ($wait > 0) {
             return self::waitMessage($wait);
         }

@@ -8,6 +8,7 @@ use App\Backup\Backup;
 use App\Auth\Csrf;
 use App\Auth\RateLimiter;
 use App\Auth\Session;
+use App\Auth\TrustedDevice;
 use App\Content\Content;
 use App\Db\Database;
 use App\Files\FileStore;
@@ -28,6 +29,7 @@ final class App
     private FileStore $files;
     private Backup $backup;
     private Settings $settings;
+    private TrustedDevice $devices;
 
     public function __construct(private Config $config, Database $db, private Session $session)
     {
@@ -37,6 +39,7 @@ final class App
         $this->files = new FileStore($db, $config->uploadsDir());
         $this->backup = new Backup($db, $config->uploadsDir());
         $this->settings = new Settings($db);
+        $this->devices = new TrustedDevice($this->settings);
     }
 
     public function handle(Request $request): Response
@@ -788,10 +791,16 @@ final class App
     {
         $error = null;
         if ($request->isPost()) {
-            $error = $this->auth->logIn($request->input('password'), $request->ip());
+            $secure = $this->config->requireHttps() || $request->isHttps();
+            $device = $this->devices->verify($request->cookie(TrustedDevice::cookieName($secure)));
+            $error = $this->auth->logIn($request->input('password'), $request->ip(), $device);
             if ($error === null) {
                 $this->csrf->rotate();
-                return Response::redirect('/admin');
+                $response = Response::redirect('/admin');
+                if ($device === null) {
+                    $response->withCookie(TrustedDevice::cookieName($secure), $this->devices->issue(), TrustedDevice::cookieOptions($secure));
+                }
+                return $response;
             }
         }
         return $this->adminPage('admin/login', ['title' => 'כניסת מורים', 'error' => $error]);

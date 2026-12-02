@@ -20,11 +20,14 @@ final class RateLimiter
     {
     }
 
-    /** @return int 0 when the attempt may proceed, otherwise seconds to wait */
-    public function attempt(string $bucket, ?int $now = null): int
+    /**
+     * @param int $freeAttempts attempts allowed within FORGET_AFTER before waits begin
+     * @return int 0 when the attempt may proceed, otherwise seconds to wait
+     */
+    public function attempt(string $bucket, ?int $now = null, int $freeAttempts = self::FREE_ATTEMPTS): int
     {
         $now ??= time();
-        return $this->db->transaction(function () use ($bucket, $now): int {
+        return $this->db->transaction(function () use ($bucket, $now, $freeAttempts): int {
             $this->db->run(
                 'INSERT IGNORE INTO login_attempts (bucket, failures, locked_until, updated_at) VALUES (?, 0, 0, ?)',
                 [$bucket, $now]
@@ -39,8 +42,8 @@ final class RateLimiter
             $failures = $now - (int) $row['updated_at'] > self::FORGET_AFTER ? 0 : (int) $row['failures'];
             $failures++;
             $lockedUntil = 0;
-            if ($failures >= self::FREE_ATTEMPTS) {
-                $wait = self::FIRST_WAIT * (2 ** min(10, $failures - self::FREE_ATTEMPTS));
+            if ($failures >= $freeAttempts) {
+                $wait = self::FIRST_WAIT * (2 ** min(10, $failures - $freeAttempts));
                 $lockedUntil = $now + min(self::MAX_WAIT, $wait);
             }
             $this->db->run(

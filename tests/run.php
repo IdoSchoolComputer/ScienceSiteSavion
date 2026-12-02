@@ -505,6 +505,45 @@ $check('repeated failures lock that address briefly', $session->get('auth') === 
 $longest = (int) $db->value('SELECT MAX(locked_until) FROM login_attempts') - time();
 $check('lock is at most five minutes', $longest > 0 && $longest <= 300);
 
+// A browser that signed in before is counted on its own, so a shared school address cannot lock it out.
+$login = static function (string $pw, string $ip, array $cookies = []) use ($app, $token) {
+    return $app->handle(new Request('POST', '/admin/login', post: ['csrf' => $token(), 'password' => $pw], cookies: $cookies, server: ['REMOTE_ADDR' => $ip]));
+};
+$db->run('DELETE FROM login_attempts');
+$first = $login($password, '10.0.0.20');
+$issued = array_values(array_filter($first->cookies, static fn (array $c): bool => $c['name'] === 'savion-device'));
+$check('signing in marks the browser as known', count($issued) === 1 && $issued[0]['options']['httponly'] === true
+    && $issued[0]['options']['path'] === '/admin' && preg_match('/^[0-9a-f]{32}\.[0-9a-f]{64}$/', $issued[0]['value']) === 1);
+$known = ['savion-device' => $issued[0]['value']];
+$check('a known browser is not marked again', $login($password, '10.0.0.20', $known)->cookies === []);
+$get('/admin/login');
+for ($i = 0; $i < 8; $i++) {
+    $login('wrong', '10.0.0.20');
+}
+$session->data = [];
+$get('/admin/login');
+$check('unknown browsers on that address are locked', ($login($password, '10.0.0.20')->headers['Location'] ?? '') !== '/admin' && $session->get('auth') === null);
+$session->data = [];
+$get('/admin/login');
+$check('a known browser on the locked address still signs in', ($login($password, '10.0.0.20', $known)->headers['Location'] ?? '') === '/admin' && $session->get('auth') !== null);
+$session->data = [];
+$get('/admin/login');
+$forged = ['savion-device' => substr($issued[0]['value'], 0, -1) . (str_ends_with($issued[0]['value'], '0') ? '1' : '0')];
+$login($password, '10.0.0.20', $forged);
+$check('a forged device token counts as unknown', $session->get('auth') === null);
+$db->run('DELETE FROM login_attempts');
+for ($i = 0; $i < \App\Auth\Auth::GLOBAL_FREE_ATTEMPTS; $i++) {
+    $login('wrong', '10.2.' . intdiv($i, 4) . '.' . $i);
+}
+$session->data = [];
+$get('/admin/login');
+$login($password, '10.3.0.1');
+$check('guessing from many addresses makes unknown browsers wait', $session->get('auth') === null);
+$session->data = [];
+$get('/admin/login');
+$check('known browsers are not held by the global limit', ($login($password, '10.3.0.1', $known)->headers['Location'] ?? '') === '/admin');
+$db->run('DELETE FROM login_attempts');
+
 $httpsOnly = new App(new Config([]), $db, new ArraySession());
 $check('admin refuses plain HTTP in production', $httpsOnly->handle(new Request('GET', '/admin'))->status === 403);
 
