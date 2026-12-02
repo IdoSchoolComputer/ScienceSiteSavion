@@ -51,6 +51,17 @@
   </section>
 <?php endforeach ?>
 
+<section class="card" id="samples" aria-labelledby="samples-title">
+  <h2 id="samples-title">דוגמאות לניסיון</h2>
+  <?php if (($samples ?? []) === []): ?>
+    <p class="hint">משחק קטן וסיכום קצר, מסומנים "דוגמה", כדי לראות איך הם נראים לתלמידים. הם נוספים כטיוטות לנושא האחרון שעבדתם עליו, ונמחקים יחד בלחיצה אחת.</p>
+    <form method="post" action="/admin/samples/add" class="inline"><?= $csrf ?><button type="submit" class="secondary">הוספת דוגמאות</button></form>
+  <?php else: ?>
+    <p class="hint">יש באתר <?= count($samples) ?> פריטים לדוגמה (המסומנים "דוגמה:" ברשימה למעלה).</p>
+    <form method="post" action="/admin/samples/remove" class="inline"><?= $csrf ?><button type="submit" class="danger">מחיקת כל הדוגמאות</button></form>
+  <?php endif ?>
+</section>
+
 <div class="save-row">
   <a class="btn ghost" href="/admin/password">החלפת סיסמה</a>
   <a class="btn ghost" href="/admin/check">בדיקת השרת</a>

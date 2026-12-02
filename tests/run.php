@@ -483,6 +483,28 @@ foreach (['/admin', '/admin/structure', '/admin/bin', '/admin/guide', '/admin/pa
 }
 $check('no English words in visible text of admin and student pages' . ($englishWords === [] ? '' : ' (' . implode(', ', array_keys($englishWords)) . ')'), $englishWords === []);
 
+// --- Sample game and summary
+$samplesNow = static fn (): array => array_map('intval', array_column($db->all(
+    "SELECT id FROM items WHERE title LIKE 'דוגמה:%' AND deleted_at IS NULL ORDER BY id"
+), 'id'));
+$check('samples need CSRF', $post('/admin/samples/add', ['csrf' => 'bad'])->status === 403 && $samplesNow() === []);
+$post('/admin/samples/add', ['csrf' => $token()]);
+$sampleIds = $samplesNow();
+$check('one sample game and one sample summary are added', count($sampleIds) === 2
+    && $db->all('SELECT type FROM items WHERE id IN (' . implode(',', $sampleIds) . ') ORDER BY id') === [['type' => 'game'], ['type' => 'summary']]);
+$check('samples are drafts students cannot see', (int) $db->value("SELECT COUNT(*) FROM items WHERE id IN (" . implode(',', $sampleIds) . ") AND status = 'draft'") === 2
+    && !str_contains($get('/')->body, 'דוגמה:'));
+$check('the sample game passes the upload checks', \App\Games\GameCheck::analyze((string) $db->value(
+    'SELECT html FROM game_sources ORDER BY id DESC LIMIT 1'))['errors'] === []);
+$post('/admin/samples/add', ['csrf' => $token()]);
+$check('samples are not added twice', count($samplesNow()) === 2);
+$db->run("UPDATE items SET title = 'שם אחר' WHERE id = ?", [$sampleIds[1]]);
+$check('admin shows the remove button while samples exist', str_contains($get('/admin')->body, '/admin/samples/remove'));
+$post('/admin/samples/remove', ['csrf' => $token()]);
+$check('one click moves every sample to the bin, even a renamed one',
+    (int) $db->value('SELECT COUNT(*) FROM items WHERE id IN (' . implode(',', $sampleIds) . ') AND deleted_at IS NULL') === 0);
+$check('samples can be added again after removal', str_contains($get('/admin')->body, '/admin/samples/add'));
+
 $serverCheck = $get('/admin/check');
 $check('server check page opens for teachers', $serverCheck->status === 200 && str_contains($serverCheck->body, 'גרסת PHP') && str_contains($serverCheck->body, 'InnoDB'));
 $check('server check shows no config values', !str_contains($serverCheck->body, 'test-setup-key') && !str_contains($serverCheck->body, (string) $config->uploadsDir()));
@@ -494,6 +516,7 @@ $post('/admin/item/hide', ['csrf' => $token(), 'id' => (string) $deckId]);
 $check('signed-out teachers cannot change grades or items', (int) $db->value('SELECT COUNT(*) FROM grades WHERE deleted_at IS NULL') === $before
     && (int) $deckRow()['hidden'] === 0);
 $check('signed-out teachers cannot open the bin', ($get('/admin/bin')->headers['Location'] ?? '') === '/admin/login');
+$check('signed-out teachers cannot add samples', in_array($post('/admin/samples/add', ['csrf' => $token()])->status, [303, 403], true) && (int) $db->value("SELECT COUNT(*) FROM items WHERE title LIKE 'דוגמה:%' AND deleted_at IS NULL") === 0);
 $check('signed-out visitors cannot open the server check', ($get('/admin/check')->headers['Location'] ?? '') === '/admin/login');
 $jobsBefore = (int) $db->value('SELECT COUNT(*) FROM restore_jobs');
 $check('signed-out visitors cannot download a backup', ($get('/admin/backup/content')->headers['Location'] ?? '') === '/admin/login'

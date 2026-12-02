@@ -10,6 +10,7 @@ use App\Auth\RateLimiter;
 use App\Auth\Session;
 use App\Auth\TrustedDevice;
 use App\Content\Content;
+use App\Content\Samples;
 use App\Db\Database;
 use App\Files\FileStore;
 use App\Games\GameCheck;
@@ -31,6 +32,7 @@ final class App
     private Settings $settings;
     private TrustedDevice $devices;
     private Diagnostics $diagnostics;
+    private Samples $samples;
 
     public function __construct(private Config $config, Database $db, private Session $session)
     {
@@ -42,6 +44,7 @@ final class App
         $this->settings = new Settings($db);
         $this->devices = new TrustedDevice($this->settings);
         $this->diagnostics = new Diagnostics($db, $config);
+        $this->samples = new Samples($db, $this->content, $this->settings);
     }
 
     public function handle(Request $request): Response
@@ -177,7 +180,7 @@ final class App
 
         if (!$request->isPost()) {
             return match ($request->path) {
-                '/admin' => $this->adminPage('admin/start', ['title' => 'ניהול', 'tree' => $this->content->adminTree(), 'flash' => $this->flash()]),
+                '/admin' => $this->adminPage('admin/start', ['title' => 'ניהול', 'tree' => $this->content->adminTree(), 'samples' => $this->samples->present(), 'flash' => $this->flash()]),
                 '/admin/deck' => $this->deckForm($request),
                 '/admin/topic' => $this->topicForm($request),
                 '/admin/game' => $this->gameForm($request),
@@ -217,6 +220,20 @@ final class App
                 return $this->gradeForm($request);
             case '/admin/topic/edit':
                 return $this->topicEdit($request);
+            case '/admin/samples/add':
+                $topicId = (int) $this->session->get('last_topic');
+                if (!$this->content->topicExists($topicId)) {
+                    $topicId = (int) ($this->content->tree()[0]['topics'][0]['id'] ?? 0);
+                }
+                $added = $this->samples->add($topicId);
+                $this->session->set('flash', [$added
+                    ? 'נוספו משחק וסיכום לדוגמה, כטיוטות. התלמידים לא רואים אותם עד שמפרסמים.'
+                    : 'לא נוספו דוגמאות: כבר יש דוגמאות באתר, או שאין עדיין נושא.']);
+                return Response::redirect('/admin#samples');
+            case '/admin/samples/remove':
+                $count = $this->samples->remove();
+                $this->session->set('flash', [$count > 0 ? 'הדוגמאות הועברו לסל המחזור.' : 'אין דוגמאות למחיקה.']);
+                return Response::redirect('/admin#samples');
         }
         if (preg_match('#^/admin/restore/(start|chunk|file|preview|apply|cancel)$#', $request->path, $match)) {
             return $this->restore($match[1], $request);
