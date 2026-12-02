@@ -11,7 +11,7 @@ use App\Db\Migrator;
 use App\ErrorLog;
 use App\Http\Request;
 use App\Slides\SlidesLink;
-
+           
 require dirname(__DIR__) . '/public/app/bootstrap.php';
 
 $env = static fn (string $name, string $default): string => getenv($name) !== false ? (string) getenv($name) : $default;
