@@ -33,7 +33,11 @@ Full detail and next steps: `docs/status.md`.
 | Change password, Hebrew teacher guide in the admin | Built, deployed 2026-12-02 |
 | Backup and restore (browser-built ZIP, staged and previewed restore) | Built, deployed 2026-12-02 |
 | Visual redesign | Proposal with three mockups in `docs/design/plan.md`, waiting for the owner's choice |
-| Drag reorder, sample content, diagnostics page | Planned |
+| Login limit: known browsers counted on their own (shared school address), global cap | Built and tested locally, not yet deployed |
+| Server check page for the owner (`/admin/check`) | Built and tested locally, not yet deployed |
+| Hebrew pages for blocked paths (`ErrorDocument`) and a static Hebrew 500 page | Built, checked under Apache locally, not yet deployed |
+| Sample game and summary, added and removed with one click | Built and tested locally, not yet deployed |
+| Drag reorder, deck title auto-fill, deck viewer page | Planned |
 | GitHub Actions test and FTPS deploy workflows | Working: first deploy 2026-12-02 (Actions → Deploy → Run workflow) |
 
 ## How teachers use Gemini (the design)
@@ -119,8 +123,10 @@ public/                 uploaded to htdocs/ on the host
   index.php             front controller
   .htaccess             HTTPS, routing, blocks app/ config/ uploads/
   app/App.php           all routes; every admin route passes HTTPS, CSRF and login checks here
-  app/Auth/             sessions, login, CSRF, rate limit
-  app/Content/          grades, topics, items; student pages read only visible content
+  app/Auth/             sessions, login, CSRF, rate limit, known-browser token (TrustedDevice)
+  app/Content/          grades, topics, items; student pages read only visible content; Samples
+  app/Diagnostics.php   the owner's server check page (/admin/check)
+  error.html            static Hebrew page for server errors (ErrorDocument 500)
   app/Slides/           Google Slides link parsing and embed URLs
   app/Files/            image and PDF uploads (stored in uploads/files, served by PHP)
   app/Games/            game upload checks
@@ -212,10 +218,19 @@ request after a deploy.
 If the site shows an error page, open `htdocs/uploads/private/errors.log` in the File Manager. It holds no
 passwords or other config values.
 
+To see what the host really allows (PHP version, upload limits, InnoDB, whether the files folder is writable,
+how HTTPS is detected, the address the server sees), sign in and open **בדיקת השרת** (`/admin/check`) at the
+bottom of the admin start page. Outside tools cannot check this, because of the host's browser check.
+
 ## Reset the teachers' password
 
 In phpMyAdmin open the `settings` table and delete the row `password_hash`. `/admin` then asks for the setup key
 and a new password, and old sessions stay signed out.
+
+Login limits: after 5 wrong passwords an address waits 30 seconds, then longer, at most 5 minutes. A browser that
+has signed in before keeps a `savion-device` cookie and is counted on its own, so wrong guesses from others on the
+school's shared address do not lock it out. Unknown browsers are also limited together (50 wrong passwords an
+hour). To clear every wait at once, empty the `login_attempts` table in phpMyAdmin.
 
 ## Backups
 

@@ -9,7 +9,7 @@ Last reconciled: 2026-12-02.
 - **Live** at https://sciencesavion.infy.click (InfinityFree free plan). Deployed by the GitHub Actions FTPS
   workflow on 2026-12-02 from commit `98e388c`. Later commits on `main` only touch docs (design research,
   mockups) and the workflow's `actions/checkout` pin, so the live code equals `main`.
-- **Tests:** 198 PHP checks (`tests/run.php`) and 9 ZIP tests (`tests/js/zip.test.mjs`). Both run in `test.yml`.
+- **Tests:** 217 PHP checks (`tests/run.php`) and 9 ZIP tests (`tests/js/zip.test.mjs`). Both run in `test.yml`.
 - **Design rework:** waiting for the owner. **Do not restyle the site until the owner picks a direction**
   (see "Design rework" below).
 - **Brief changes in force:** no quiz engine; games are uploaded HTML files; Gemini import is for summaries only
@@ -24,17 +24,17 @@ Last reconciled: 2026-12-02.
 3. **Owner, on the live site:** upload the four adapted games (module 1, 453 KB, first), then check progress backup
    download, the in-game `alert` message, real fullscreen, phone width; try an image and a PDF upload; run a
    backup and a restore. Private-window test of the four decks; school network; a student's phone.
-4. **Agent:** one sample game and one sample summary, each deletable in one click (brief change).
-5. **Agent:** diagnostics page (PHP version, extensions, upload limits, InnoDB, writability, HTTPS detection) so
-   the "unverified" list below can be settled from the live host.
+4. **Owner, on the live site:** open **בדיקת השרת** (`/admin/check`) and report what it shows; that settles most of
+   "Not yet verified" below. Open `/app/` and check it shows the Hebrew "הדף לא נמצא" (the host honours
+   `ErrorDocument`).
+5. (Done 2026-12-02: sample game and summary; server check page; known-browser login counter and global limit;
+   Hebrew `ErrorDocument` pages; no browser-default validation message can appear.)
 6. **Agent:** deck title auto-fill (server reads the Google page title; empty on failure) and the deck viewer page.
-7. **Agent:** rate-limit counter for previously trusted browsers plus a global limit; Hebrew `ErrorDocument`
-   pages in `.htaccess`; custom Hebrew messages for any browser-default validation.
-8. **Agent:** drag reorder, image blocks in summaries, conflict detection for grade and topic renames,
+7. **Agent:** drag reorder, image blocks in summaries, conflict detection for grade and topic renames,
    replacing a game's file in place.
-9. **Agent:** accessibility pass (keyboard, focus, contrast, 200% text, reduced motion), a pass over every screen
+8. **Agent:** accessibility pass (keyboard, focus, contrast, 200% text, reduced motion), a pass over every screen
    and error state for English and RTL, timed phone-size deck add, daily-hit estimate per page view.
-10. **Decision pending:** HSTS. Check that the free certificate renews on its own first; an expired certificate
+9. **Decision pending:** HSTS. Check that the free certificate renews on its own first; an expired certificate
     under HSTS locks visitors out. If enabled: short max-age, no preload, renewal note in the README.
 
 ## Not yet verified
@@ -43,7 +43,8 @@ Last reconciled: 2026-12-02.
   matters for restore pieces of 512 KB, game files and images.)
 - Whether the host's filters block `.html` game uploads through the admin (not yet tried on the live host).
 - Sandbox plus `srcdoc` plus `frame-src` behaviour in the browsers students use, on the live host.
-- How client IPs appear behind the host (affects the rate limit).
+- How client IPs appear behind the host (affects the rate limit; `/admin/check` shows it).
+- Whether InfinityFree honours `ErrorDocument` in `.htaccess` (checked only under Apache locally).
 - Time for a backup with the four games (about 1.4 MB) and some images; PDF opening on phones; that `uploads/files`
   is created and blocked on the host.
 - Whether the school's Google account keeps allowing public sharing. All four decks answered HTTP 200 without a
@@ -55,7 +56,7 @@ Last reconciled: 2026-12-02.
 ## Known limitations and data issues
 
 - "No English anywhere" cannot be fully met on the free plan: the host's browser-check, suspension, over-limit
-  and some error pages are English, a blocked path redirects to the host's English error page, and Google's
+  and some error pages are English, and Google's
   player and the phone's file chooser follow their own language. Everything the site controls is Hebrew.
 - The downloaded backup is named `savion-science-backup-YYYY-MM-DD.zip` (English): a Hebrew name came out as
   "download" in headless Chromium.
@@ -111,9 +112,27 @@ config. Restore: ZIP read in the browser, sent in 512 KB pieces to staging table
 downloaded in the last 3 hours required, one transaction, old files never deleted, a job usable once. Tests cover
 a full round trip, hostile and damaged archives, changed file bytes and signed-out access.
 
+### Login limit, server check, error pages, samples (2026-12-02)
+- **Login limit:** a browser that signed in before gets a signed `savion-device` cookie (HttpOnly, SameSite=Lax,
+  path `/admin`, one year, `__Secure-` over HTTPS; HMAC with `settings.device_secret`). Its failures are counted on
+  their own, so a shared school address cannot lock it out. Unknown browsers: per address, plus a global bucket
+  (50 failures an hour). The token grants no access. Tests include a forged token.
+- **Server check** `/admin/check` (linked at the bottom of the admin start page): PHP version and extensions,
+  display_errors, database version, InnoDB per table, schema version, upload/post limits against the 1 MB game
+  size, the file size the site accepts, time and memory limits, files folder writable, HTTPS detection, the
+  address the server sees. No config values or paths. Checked at phone width.
+- **Hebrew error pages:** `ErrorDocument 403/404 /index.php` (blocked paths still get the 403 first, then our
+  Hebrew "not found"); `ErrorDocument 500 /error.html`, a static Hebrew page. The dev router mirrors it. Checked
+  under Apache 2.4 + mod_php locally with 15 paths (code, config, uploads, dot files, `/index.php/app/...`,
+  encoded and uppercase); none leaks a file.
+- **Samples:** "דוגמאות לניסיון" on the admin start page adds a sample game and summary ("דוגמה:", drafts, last
+  topic used); one click moves them all to the bin. Tracked by ID in `settings.sample_items`, so edits keep them
+  tracked. Never added by a deploy. Checked in Chromium: points survive a reload inside the sandbox.
+- Every form with input rules has `novalidate`; the others have none, so no English browser message can appear.
+
 ### Teacher guide
 `/admin/guide`: decks and sharing, summaries and games with Gemini, links and files, editing and the bin,
-grades and topics, working together, backup, password and safety.
+grades and topics, working together, backup, password and safety, the sample buttons.
 
 ### Deploy
 `test.yml` (every push: PHP 8.4 with MariaDB 11.4, plus the Node ZIP tests) and `deploy.yml` (by hand, `main`
