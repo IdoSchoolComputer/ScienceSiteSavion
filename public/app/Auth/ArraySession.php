@@ -21,6 +21,11 @@ final class ArraySession implements Session
         $this->data[$key] = $value;
     }
 
+    public function exists(): bool
+    {
+        return $this->data !== [];
+    }
+
     public function regenerate(): void
     {
         $this->generation++;

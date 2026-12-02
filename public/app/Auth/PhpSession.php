@@ -26,6 +26,11 @@ final class PhpSession implements Session
         $_SESSION[$key] = $value;
     }
 
+    public function exists(): bool
+    {
+        return $this->started || isset($_COOKIE[$this->name()]);
+    }
+
     public function regenerate(): void
     {
         $this->start();
@@ -46,7 +51,7 @@ final class PhpSession implements Session
         }
         $lifetime = Auth::ABSOLUTE_LIFETIME;
         session_set_save_handler(new DatabaseSessionHandler($this->db, $lifetime), true);
-        session_name($this->secureCookie ? '__Host-savion' : 'savion');
+        session_name($this->name());
         session_set_cookie_params([
             'lifetime' => 0,
             'path' => '/',
@@ -63,5 +68,10 @@ final class PhpSession implements Session
             'cache_limiter' => '',
         ]);
         $this->started = true;
+    }
+
+    private function name(): string
+    {
+        return $this->secureCookie ? '__Host-savion' : 'savion';
     }
 }

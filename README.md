@@ -121,6 +121,7 @@ public/                 uploaded to htdocs/ on the host
   assets/               css, js (topic.js: inline game frames; player.js: sandbox and storage shim), fonts, images
 tests/run.php           dependency-free test runner
 tools/dev.ps1           local database + site, or tests (Windows)
+tools/dev.sh            the same for Linux and macOS
 tools/router.php        router for PHP's built-in server
 tools/adapt-games.php   makes site-ready copies of FinalGames/ in reference/games/ (both Git-ignored)
 ```
@@ -136,7 +137,18 @@ powershell -ExecutionPolicy Bypass -File tools\dev.ps1          # http://127.0.0
 powershell -ExecutionPolicy Bypass -File tools\dev.ps1 -Test    # automated tests
 ```
 
-The first run creates `public/config/config.php` (never committed). Open `/admin` and use the setup key from
+### Linux or macOS
+
+Needs PHP 8.1+ with `pdo_mysql` and `mbstring`, and MariaDB
+(Ubuntu: `sudo apt install php-cli php-mysql php-mbstring mariadb-server`).
+
+```sh
+tools/dev.sh            # http://127.0.0.1:8080
+tools/dev.sh --test     # automated tests
+tools/dev.sh --stop     # stop the local database
+```
+
+Both scripts keep the database in `.local/` (never committed). The first run creates `public/config/config.php` (never committed). Open `/admin` and use the setup key from
 that file to choose a password.
 
 ### Other systems (and agent containers)

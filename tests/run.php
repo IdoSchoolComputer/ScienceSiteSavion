@@ -133,6 +133,10 @@ $check('game is saved as a draft', $db->value('SELECT status FROM items WHERE id
 $check('upload warns about alert and navigation habits', str_contains($get('/admin')->body, 'alert'));
 $check('draft game opens for a teacher with no-store', $get("/game/$gameId")->status === 200 && ($get("/game/$gameId")->headers['Cache-Control'] ?? '') === 'no-store');
 $check('draft game is not listed for students', !str_contains($get("/topic/$topicId")->body, "/game/$gameId"));
+$visitor = new ArraySession();
+$student = (new App($config, $db, $visitor))->handle(new Request('GET', "/game/$gameId", server: ['REMOTE_ADDR' => '10.0.0.2']));
+$check('draft game does not open for a student', $student->status === 404);
+$check('looking at a game starts no session for a student', $visitor->data === []);
 $post('/admin/item/publish', ['csrf' => $token(), 'id' => (string) $gameId]);
 $player = $get("/game/$gameId");
 $csp = $player->headers['Content-Security-Policy'] ?? '';

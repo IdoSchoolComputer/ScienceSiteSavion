@@ -59,8 +59,9 @@ final class App
             }
         }
         if (preg_match('#^/game/(\d{1,9})$#', $request->path, $match)) {
-            // Only a signed-in teacher may open a draft (the admin preview).
-            $teacher = $this->auth->isSetUp() && $this->auth->check();
+            // Only a signed-in teacher may open a draft (the admin preview). Students have no
+            // session cookie, and looking for a login must not start a session for them.
+            $teacher = $this->session->exists() && $this->auth->isSetUp() && $this->auth->check();
             $game = $this->content->game((int) $match[1], $teacher);
             if ($game !== null) {
                 return $this->player($game, $teacher);
