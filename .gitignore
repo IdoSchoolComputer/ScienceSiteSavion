@@ -24,3 +24,7 @@ backups/
 *.log
 .DS_Store
 Thumbs.db
+
+# Python bytecode (from docs/design/mockups/build.py)
+__pycache__/
+*.pyc
