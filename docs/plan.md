@@ -207,7 +207,13 @@ Paste box for game code; printable summaries; QR code per topic for the projecto
 
 At the owner's request, only a minimal working core was built first (2026-11-29). Continue from here.
 
-### Games, built locally on 2026-12-02 (63 automated checks; not yet pushed or deployed)
+### Docs, 2026-12-02 (on GitHub `main`, commits f2f0c48 and a63982f)
+
+- `README.md` rewritten for the owner and for AI coding agents: what AI is used for (Claude Code to build; Gemini for teachers by copy and paste, no AI API in the site), a status table, the Gemini flow and summary format, why AI-made games are sandboxed, files to read first, agent rules and habits, a code map, and local run commands for systems other than Windows (those commands were not run). Deploy, error log, password reset and backup sections unchanged.
+- `CLAUDE.md` gained the rule: integrate no AI API and require no API keys; teachers use Gemini by copy and paste only.
+- Agents: keep this Status section current after each change.
+
+### Games, built on 2026-12-02 (63 automated checks; on GitHub `main` as commit 4d080e0, not yet deployed)
 
 Changes agreed with the owner, which win over the earlier text of this plan:
 - **Games are embedded inline on the topic page**, like the early alpha, instead of only a link to a player page. The topic page embeds `/game/N` in a same-origin frame; that player page carries the strict policy below and runs the game in a nested sandboxed `srcdoc` frame. The topic page's own policy now allows `frame-src 'self'` as well as Google Slides.
@@ -252,7 +258,7 @@ Stage c (games done locally, see above; summaries not started)
 
 Stage d (not started)
 - Browser-side backup and restore with `node:test` tests (needs `restore_jobs` and `restore_rows` migration).
-- Hebrew teacher guide inside the admin; full README; accessibility pass; check every screen for English and RTL.
+- Hebrew teacher guide inside the admin; README sections for backup/restore and the deploy workflow (the rest of the README is written); accessibility pass; check every screen for English and RTL.
 
 Stage e
 - `.github/workflows/test.yml` and `deploy.yml`, GitHub Secrets, push (ask first).
@@ -266,7 +272,7 @@ Stage e
 - Seen live: HTTPS, rewrite rules, Hebrew error page, CSS and fonts, long cache headers, `app/` and `config/` blocked. Not yet verified: database connection, migrations, setup, login, decks (all need the owner's config), PHP version, InnoDB.
 - Blocked and unknown pages: a blocked path redirects to the host's own (English) error page.
 - The host's placeholder `htdocs/index2.html` is still there (English; owner may delete it).
-- The site code up to commit 94243c4 is on GitHub (`main`). FTP deploy workflow not set up.
+- Last recorded on the live host: code up to commit 94243c4. GitHub `main` is now ahead (games and docs, up to a63982f); the games are not deployed. FTP deploy workflow not set up.
 - Fixed on the live host: `app/Config.php` had been left out by a case-insensitive ignore rule. A private log (`uploads/private/errors.log`) was added.
 - Verified live (2026-11-29): database connection, migrations, seed, home page, all five topic pages, a deck rendering, redirect to setup. Still to verify live: setup, login, adding content, PHP version, InnoDB, signed-out and school-network deck access, phone.
 - Added: quick links bar, the official logo (`assets/logo.webp`, 170x150, white background) with browser icons, and a palette taken from it. A higher-resolution logo would look sharper on a projector.
