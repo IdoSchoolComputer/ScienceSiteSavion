@@ -12,4 +12,5 @@ Read `docs/brief.md` (the brief; its "Changes agreed during planning" section wi
 - `FinalGames/` and `reference/` are never committed or deployed. Originals in `FinalGames/` are not modified.
 - Teacher HTML games only ever run inside the sandbox described in `docs/plan.md`.
 - No quiz engine, quiz editor, points, ranks or avatar: games are complete HTML files.
+- Integrate no AI API and require no API keys. Teachers use Gemini by copy and paste only.
 - Use only the official school logo from `assets/` (`logo.webp`). Never draw, recreate or generate one.
