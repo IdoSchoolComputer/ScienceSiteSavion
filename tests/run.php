@@ -483,6 +483,9 @@ foreach (['/admin', '/admin/structure', '/admin/bin', '/admin/guide', '/admin/pa
 }
 $check('no English words in visible text of admin and student pages' . ($englishWords === [] ? '' : ' (' . implode(', ', array_keys($englishWords)) . ')'), $englishWords === []);
 
+$serverCheck = $get('/admin/check');
+$check('server check page opens for teachers', $serverCheck->status === 200 && str_contains($serverCheck->body, 'גרסת PHP') && str_contains($serverCheck->body, 'InnoDB'));
+$check('server check shows no config values', !str_contains($serverCheck->body, 'test-setup-key') && !str_contains($serverCheck->body, (string) $config->uploadsDir()));
 $session->data['auth']['seen'] = time() - 9 * 3600;
 $check('idle session expires', ($get('/admin')->headers['Location'] ?? '') === '/admin/login');
 $before = (int) $db->value('SELECT COUNT(*) FROM grades WHERE deleted_at IS NULL');
@@ -491,6 +494,7 @@ $post('/admin/item/hide', ['csrf' => $token(), 'id' => (string) $deckId]);
 $check('signed-out teachers cannot change grades or items', (int) $db->value('SELECT COUNT(*) FROM grades WHERE deleted_at IS NULL') === $before
     && (int) $deckRow()['hidden'] === 0);
 $check('signed-out teachers cannot open the bin', ($get('/admin/bin')->headers['Location'] ?? '') === '/admin/login');
+$check('signed-out visitors cannot open the server check', ($get('/admin/check')->headers['Location'] ?? '') === '/admin/login');
 $jobsBefore = (int) $db->value('SELECT COUNT(*) FROM restore_jobs');
 $check('signed-out visitors cannot download a backup', ($get('/admin/backup/content')->headers['Location'] ?? '') === '/admin/login'
     && in_array($post('/admin/restore/start', ['csrf' => $token()])->status, [303, 403], true)

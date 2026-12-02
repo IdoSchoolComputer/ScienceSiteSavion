@@ -53,6 +53,7 @@
 
 <div class="save-row">
   <a class="btn ghost" href="/admin/password">החלפת סיסמה</a>
+  <a class="btn ghost" href="/admin/check">בדיקת השרת</a>
   <form method="post" action="/admin/logout" class="inline">
     <?= $csrf ?>
     <button type="submit" class="secondary">יציאה</button>

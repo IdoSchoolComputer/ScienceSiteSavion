@@ -30,6 +30,7 @@ final class App
     private Backup $backup;
     private Settings $settings;
     private TrustedDevice $devices;
+    private Diagnostics $diagnostics;
 
     public function __construct(private Config $config, Database $db, private Session $session)
     {
@@ -40,6 +41,7 @@ final class App
         $this->backup = new Backup($db, $config->uploadsDir());
         $this->settings = new Settings($db);
         $this->devices = new TrustedDevice($this->settings);
+        $this->diagnostics = new Diagnostics($db, $config);
     }
 
     public function handle(Request $request): Response
@@ -184,6 +186,7 @@ final class App
                 '/admin/link' => $this->linkForm($request),
                 '/admin/password' => $this->passwordForm($request),
                 '/admin/guide' => $this->adminPage('admin/guide', ['title' => 'מדריך למורים']),
+                '/admin/check' => $this->adminPage('admin/check', ['title' => 'בדיקת השרת', 'checks' => $this->diagnostics->checks($request)]),
                 '/admin/backup' => $this->adminPage('admin/backup', ['title' => 'גיבוי ושחזור', 'counts' => $this->backup->counts(), 'lastBackup' => $this->settings->get('last_backup_at')]),
                 '/admin/backup/content' => $this->backupContent(),
                 '/admin/backup/file' => $this->backupFile((int) ($request->query['id'] ?? 0)),

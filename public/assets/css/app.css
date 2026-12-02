@@ -208,3 +208,11 @@ textarea.prompt { font-size: .9rem; background: var(--bg); }
 .compare { width: 100%; border-collapse: collapse; margin-block: .5rem 1rem; }
 .compare th, .compare td { padding: .45rem .6rem; border-bottom: 1px solid var(--line); text-align: start; }
 .compare td { font-variant-numeric: tabular-nums; }
+
+/* Server check (admin) */
+.checks { width: 100%; border-collapse: collapse; }
+.checks th, .checks td { text-align: start; vertical-align: top; padding: .55rem .4rem; border-bottom: 1px solid #e6e2d8; }
+.checks thead th { font-size: .9rem; color: var(--muted); }
+.checks tbody th { font-weight: 600; }
+.checks small { font-weight: 400; color: var(--muted); }
+.checks td bdi { overflow-wrap: anywhere; }
