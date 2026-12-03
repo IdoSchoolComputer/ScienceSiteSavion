@@ -2,14 +2,14 @@
 
 The living log. `docs/plan.md` holds the design that rarely changes; this file holds what is done, what is live,
 what is unverified and what comes next. **Update it in the same commit as the change it describes.**
-Last reconciled: 2026-12-02.
+Last reconciled: 2026-12-03.
 
 ## Where things stand
 
-- **Live** at https://sciencesavion.infy.click (InfinityFree free plan). Deployed by the GitHub Actions FTPS
-  workflow on 2026-12-02 from commit `98e388c`. Later commits on `main` only touch docs (design research,
-  mockups) and the workflow's `actions/checkout` pin, so the live code equals `main`.
-- **Tests:** 230 PHP checks (`tests/run.php`), 9 ZIP tests and 44 contrast checks (`tests/js/*.test.mjs`). All run
+- **Live** at https://sciencesavion.infy.click (InfinityFree free plan). The last run of the GitHub Actions FTPS
+  deploy workflow was on 2026-12-02 (commit `bb5b3f8`). Built on `main` since and **not deployed yet**: design B2,
+  the accessibility fixes, and games that load on "התחלת המשחק".
+- **Tests:** 231 PHP checks (`tests/run.php`), 9 ZIP tests and 44 contrast checks (`tests/js/*.test.mjs`). All run
   in `test.yml`.
 - **Design:** the owner chose **B2, "אלבום מדבקות" (sticker album)** on 2026-12-03. Built on `main`, not yet
   deployed (see "Design rework" below).
@@ -18,9 +18,8 @@ Last reconciled: 2026-12-02.
 
 ## Next steps, in order
 
-1. **Owner:** deploy, then look at the new design on a phone, a computer and the classroom projector. Still open
-   from `docs/design/plan.md` §7: load games only on "התחלת המשחק"? (not done; games still load at once) and the
-   hero wording ("לומדים מדעים, בקצב שלכם" is in use).
+1. **Owner:** deploy, then look at the new design on a phone, a computer and the classroom projector. (Decided
+   2026-12-03: games load only on "התחלת המשחק", built; the hero wording "לומדים מדעים, בקצב שלכם" stays.)
 2. **Owner:** paste both copied prompts (summary, game) into real Gemini; send back the replies or the problems.
    Also check whether a teacher can get an `.html` file out of Gemini on a phone. Agent fixes whatever fails.
 3. **Owner, on the live site:** upload the four adapted games (module 1, 453 KB, first), then check progress backup
@@ -177,6 +176,12 @@ deployed):
   grade menu, server-check table now scrolls in its own box); a skipped heading level in "כיתות ונושאים"; no focus
   ring on game and deck frames (browsers style no iframe while focus is inside it, so `topic.js` marks the frame's
   box). All 19 pages pass. axe-core could not be used: the CDNs are blocked here and installing was not approved.
+- **Games load on "התחלת המשחק" (2026-12-03, owner's decision):** the topic page shows a start card in the topic's
+  colour instead of the game; pressing it puts the game frame in its place, moves focus into it and shows "מסך מלא".
+  Nothing is requested from `/game/` until then (saves phone data and daily hits). Without script the button
+  opens the game in its own window. Checked in Chromium at 1280 and 390 px: no `/game/` request before the press,
+  one after, focus in the game, no sideways scroll, sample game progress kept across a reload; a11y check passes.
+  Also: a `[hidden]` rule so buttons styled as flex stay hidden until script shows them.
 - **Not verified:** iPhone and Windows rendering, the projector, real screen readers (VoiceOver, NVDA). The 2x2 deck grid on the home page was
 written then dropped by the owner; it is in `git stash`, not in the repo.
 

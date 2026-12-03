@@ -1,8 +1,8 @@
-// Topic page: shows each game at its full height and offers a fullscreen button.
-// Real fullscreen where the browser allows it; otherwise the game fills the window (phones, iPads).
+// Topic page: loads a game when the student presses its start button, shows it at its full height and offers a
+// fullscreen button. Real fullscreen where the browser allows it; otherwise the game fills the window (phones, iPads).
 (function () {
   'use strict';
-  var frames = Array.prototype.slice.call(document.querySelectorAll('iframe.game'));
+  function frames() { return Array.prototype.slice.call(document.querySelectorAll('iframe.game')); }
   var overlayFrame = null;
   var closeButton = null;
 
@@ -12,7 +12,7 @@
 
   window.addEventListener('message', function (event) {
     if (event.origin !== location.origin || !event.data || typeof event.data.savionHeight !== 'number') { return; }
-    frames.forEach(function (frame) {
+    frames().forEach(function (frame) {
       if (frame.contentWindow === event.source) {
         frame.style.height = Math.min(Math.max(Math.round(event.data.savionHeight), 320), 12000) + 'px';
       }
@@ -43,11 +43,29 @@
 
   document.addEventListener('keydown', function (event) { if (event.key === 'Escape') { closeOverlay(); } });
 
+  // Swap the start card for the game itself. Focus moves into the game so keyboard users can play at once.
+  Array.prototype.forEach.call(document.querySelectorAll('[data-start]'), function (link) {
+    link.addEventListener('click', function (event) {
+      event.preventDefault();
+      var id = link.getAttribute('data-start');
+      var frame = document.createElement('iframe');
+      frame.className = 'game';
+      frame.id = 'frame-' + id;
+      frame.src = '/game/' + id;
+      frame.title = link.getAttribute('data-title') || '';
+      frame.setAttribute('allow', 'fullscreen');
+      frame.setAttribute('allowfullscreen', '');
+      link.closest('.game-start').replaceWith(frame);
+      frame.focus();
+      var button = document.querySelector('[data-fullscreen="frame-' + id + '"]');
+      if (button) { button.hidden = false; }
+    });
+  });
+
   Array.prototype.forEach.call(document.querySelectorAll('[data-fullscreen]'), function (button) {
-    var frame = document.getElementById(button.getAttribute('data-fullscreen'));
-    if (!frame) { return; }
-    button.hidden = false;
     button.addEventListener('click', function () {
+      var frame = document.getElementById(button.getAttribute('data-fullscreen'));
+      if (!frame) { return; }
       if (overlayFrame) { closeOverlay(); return; }
       if (document.fullscreenElement) { document.exitFullscreen(); return; }
       if (!frame.requestFullscreen) { openOverlay(frame); return; }
@@ -57,7 +75,7 @@
 
   // Tell the game page when it is the fullscreen element, so it can fill the screen.
   document.addEventListener('fullscreenchange', function () {
-    frames.forEach(function (frame) { tell(frame, document.fullscreenElement === frame); });
+    frames().forEach(function (frame) { tell(frame, document.fullscreenElement === frame); });
   });
 
   // Keyboard users need to see which game or deck has focus. Browsers apply no :focus style to an iframe while

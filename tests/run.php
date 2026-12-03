@@ -184,7 +184,9 @@ $check('player has its own strict policy', str_contains($csp, "connect-src 'none
 $check('player frame is sandboxed without same-origin', str_contains($player->body, 'sandbox="allow-scripts allow-downloads"') && !str_contains($player->body, 'allow-same-origin'));
 $check('game source cannot close the data block', substr_count($player->body, '</script>') === 2 && str_contains($player->body, '</script'));
 $check('Hebrew is not escaped into bloat', str_contains($player->body, 'שלום'));
-$check('topic page embeds the player', str_contains($get("/topic/$topicId")->body, 'src="/game/' . $gameId . '"'));
+$topicPage = $get("/topic/$topicId")->body;
+$check('topic page offers the game behind a start button', str_contains($topicPage, 'data-start="' . $gameId . '"') && str_contains($topicPage, 'href="/game/' . $gameId . '"') && str_contains($topicPage, 'התחלת המשחק'));
+$check('topic page does not load the game until asked', !str_contains($topicPage, 'src="/game/') && !str_contains($topicPage, '<iframe class="game"'));
 $check('topic page still allows its own frames', str_contains($get("/topic/$topicId")->headers['Content-Security-Policy'] ?? '', "frame-src 'self' https://docs.google.com"));
 $post('/admin/item/delete', ['csrf' => $token(), 'id' => (string) $gameId]);
 $check('deleted game does not play', $get("/game/$gameId")->status === 404);

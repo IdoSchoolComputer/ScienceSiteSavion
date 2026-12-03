@@ -45,7 +45,12 @@
       </nav>
     <?php endif ?>
     <div class="game-frame">
-      <iframe class="game" id="frame-<?= (int) $game['id'] ?>" src="/game/<?= (int) $game['id'] ?>" title="<?= e($game['title']) ?>" loading="lazy" allow="fullscreen" allowfullscreen></iframe>
+      <?php /* The game loads only when a student asks for it: saves phone data and the host's daily hits. Without
+               script the button opens the game in its own window. */ ?>
+      <div class="game-start c-<?= e($style::color((string) ($topic['color'] ?? ''))) ?>">
+        <span class="start-art" aria-hidden="true"><?= icon('game') ?></span>
+        <a class="btn play" href="/game/<?= (int) $game['id'] ?>" target="_blank" rel="noopener" data-start="<?= (int) $game['id'] ?>" data-title="<?= e($game['title']) ?>"><?= icon('play') ?> התחלת המשחק</a>
+      </div>
     </div>
   </section>
 <?php endforeach ?>
