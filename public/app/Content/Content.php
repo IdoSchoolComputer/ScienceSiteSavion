@@ -357,7 +357,9 @@ final class Content
     /**
      * Saves an edit, but only over the version the teacher started from. Everyone shares one login,
      * so a false result means another teacher saved in between and the caller must ask first.
-     * @param array<string,mixed> $changes title, topic_id, and data (merged into the stored data)
+     * @param array<string,mixed> $changes title, topic_id, data (merged into the stored data), and for a game an
+     *        optional game_html. A new source row is written so copies made with "שכפול" keep the old game; the old
+     *        source stays in the database (nothing is ever deleted for good).
      */
     public function updateItem(int $id, int $expectedVersion, array $changes): bool
     {
@@ -368,6 +370,14 @@ final class Content
             }
             $topicId = (int) $changes['topic_id'];
             $data = array_merge(json_decode((string) $item['data'], true) ?: [], $changes['data'] ?? []);
+            $html = $changes['game_html'] ?? null;
+            if (is_string($html)) {
+                $this->db->run(
+                    'INSERT INTO game_sources (html, size, sha256, created_at) VALUES (?, ?, ?, NOW())',
+                    [$html, strlen($html), hash('sha256', $html)]
+                );
+                $data['source_id'] = $this->db->lastId();
+            }
             $position = $topicId === (int) $item['topic_id']
                 ? null
                 : (int) $this->db->value('SELECT COALESCE(MAX(position), 0) + 1 FROM items WHERE topic_id = ?', [$topicId]);

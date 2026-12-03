@@ -11,11 +11,12 @@
       <p>הגרסה השמורה עכשיו: <strong><?= e($saved['title']) ?></strong></p>
       <p>בדקו את הגרסה השמורה לפני שאתם מחליטים. "שמירה בכל זאת" תחליף אותה בשינויים שלכם.</p>
     <?php endif ?>
+    <?php if ($fileLost): ?><p>את קובץ המשחק החדש צריך לבחור שוב.</p><?php endif ?>
     <p><a href="/admin/item?id=<?= (int) $item['id'] ?>">ביטול השינויים שלי ופתיחת הגרסה השמורה</a></p>
   </div>
 <?php endif ?>
 
-<form method="post" action="/admin/item" class="card" novalidate>
+<form method="post" action="/admin/item" class="card"<?= $item['type'] === 'game' ? ' enctype="multipart/form-data"' : '' ?> novalidate>
   <?= $csrf ?>
   <input type="hidden" name="id" value="<?= (int) $item['id'] ?>">
   <input type="hidden" name="version" value="<?= (int) ($conflict && $saved !== null ? $saved['version'] : $form['version']) ?>">
@@ -37,7 +38,8 @@
     <label for="group">קבוצת התקדמות (אנגלית, לא חובה)</label>
     <input id="group" name="group" type="text" dir="ltr" maxlength="40" value="<?= e($form['group']) ?>">
     <p><a href="/game/<?= (int) $item['id'] ?>" target="_blank" rel="noopener">תצוגה מקדימה של המשחק</a></p>
-    <p class="hint">כדי להחליף את קובץ המשחק, העלו אותו מחדש מ"משחק" והעבירו את הישן לסל המחזור.</p>
+    <?php $fileLabel = 'החלפת קובץ המשחק (HTML, עד 1MB, לא חובה)'; $accept = '.html,.htm,text/html'; require __DIR__ . '/_file_input.php' ?>
+    <p class="hint">קובץ חדש מחליף את המשחק באותו מקום, עם אותה כותרת וקבוצת התקדמות<?= $item['status'] === 'published' && !$item['hidden'] ? '. המשחק מפורסם, כך שהתלמידים יראו את הגרסה החדשה מיד אחרי השמירה' : '' ?>. ההתקדמות שתלמידים שמרו נשארת.</p>
   <?php endif ?>
   <button type="submit"><?= $conflict ? 'שמירה בכל זאת' : 'שמירה' ?></button>
   <a class="btn ghost" href="/admin#item-<?= (int) $item['id'] ?>">ביטול</a>

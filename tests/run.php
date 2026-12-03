@@ -188,6 +188,42 @@ $topicPage = $get("/topic/$topicId")->body;
 $check('topic page offers the game behind a start button', str_contains($topicPage, 'data-start="' . $gameId . '"') && str_contains($topicPage, 'href="/game/' . $gameId . '"') && str_contains($topicPage, 'התחלת המשחק'));
 $check('topic page does not load the game until asked', !str_contains($topicPage, 'src="/game/') && !str_contains($topicPage, '<iframe class="game"'));
 $check('topic page still allows its own frames', str_contains($get("/topic/$topicId")->headers['Content-Security-Policy'] ?? '', "frame-src 'self' https://docs.google.com"));
+// Replacing a game's file in place, from its edit page
+$gameRow = static fn (): array => $db->one('SELECT title, status, position, version, data FROM items WHERE id = ?', [$gameId]);
+$replace = static function (string $html, array $fields = [], ?App $as = null) use ($app, $token, $topicId, $gameId, $gameRow): \App\Http\Response {
+    $tmp = tempnam(sys_get_temp_dir(), 'game');
+    file_put_contents($tmp, $html);
+    $fields += ['csrf' => $token(), 'id' => (string) $gameId, 'title' => 'משחק בדיקה', 'topic' => (string) $topicId, 'group' => 'test',
+        'version' => (string) $gameRow()['version']];
+    $files = ['file' => ['name' => 'g.html', 'tmp_name' => $tmp, 'error' => UPLOAD_ERR_OK, 'size' => strlen($html)]];
+    return ($as ?? $app)->handle(new Request('POST', '/admin/item', post: $fields, server: ['REMOTE_ADDR' => '10.0.0.1'], files: $files));
+};
+$editPage = $app->handle(new Request('GET', '/admin/item', query: ['id' => (string) $gameId], server: ['REMOTE_ADDR' => '10.0.0.1']))->body;
+$check('game edit page offers a new file', str_contains($editPage, 'enctype="multipart/form-data"') && str_contains($editPage, 'החלפת קובץ המשחק'));
+$post('/admin/item/duplicate', ['csrf' => $token(), 'id' => (string) $gameId]);
+$gameCopy = (int) $db->value("SELECT MAX(id) FROM items WHERE type = 'game'");
+$before = $gameRow();
+$replace("\xff\xfe not utf8");
+$check('a bad replacement file is refused and the game is unchanged', $gameRow() == $before && str_contains($get("/game/$gameId")->body, 'שלום'));
+$replace(str_repeat('a', 1048577));
+$check('a replacement over 1 MB is refused', $gameRow() == $before);
+$replace('<!doctype html><html lang="he" dir="rtl"><body>גרסה שתיים</body></html>', ['csrf' => 'bad']);
+$check('replacing a game needs CSRF', $gameRow() == $before);
+$replace('<!doctype html><html lang="he" dir="rtl"><body>גרסה שתיים</body></html>', [], new App($config, $db, new ArraySession()));
+$check('signed-out visitors cannot replace a game', $gameRow() == $before);
+$stale = $replace('<!doctype html><html lang="he" dir="rtl"><body>גרסה שתיים</body></html>', ['version' => (string) ((int) $before['version'] - 1)]);
+$check('a stale replacement is held back and asks for the file again', $gameRow() == $before && str_contains($stale->body, 'לבחור שוב'));
+$replace('<!doctype html><html lang="he" dir="rtl"><body>גרסה שתיים</body></html>');
+$after = $gameRow();
+$check('a new file replaces the game in place', str_contains($get("/game/$gameId")->body, 'גרסה שתיים') && !str_contains($get("/game/$gameId")->body, 'שלום')
+    && $after['status'] === 'published' && $after['position'] === $before['position'] && $after['title'] === $before['title']
+    && (json_decode($after['data'], true)['group'] ?? '') === 'test');
+$check('teachers are told students see the new version now', str_contains($get('/admin')->body, 'התלמידים כבר רואים'));
+$check('a copy made before keeps the old game', str_contains($get("/game/$gameCopy")->body, 'שלום'));
+$check('the old game source is kept', (int) $db->value('SELECT COUNT(*) FROM game_sources WHERE html LIKE ?', ['%שלום%']) >= 1);
+$post('/admin/item', ['csrf' => $token(), 'id' => (string) $gameId, 'title' => 'משחק בדיקה', 'topic' => (string) $topicId, 'group' => 'test', 'version' => (string) $after['version']]);
+$check('saving without a file keeps the game', str_contains($get("/game/$gameId")->body, 'גרסה שתיים'));
+$post('/admin/item/delete', ['csrf' => $token(), 'id' => (string) $gameCopy]);
 $post('/admin/item/delete', ['csrf' => $token(), 'id' => (string) $gameId]);
 $check('deleted game does not play', $get("/game/$gameId")->status === 404);
 $other = (int) $db->value('SELECT MAX(id) FROM topics');

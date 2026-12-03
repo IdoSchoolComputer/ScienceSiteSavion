@@ -9,7 +9,7 @@ Last reconciled: 2026-12-03.
 - **Live** at https://sciencesavion.infy.click (InfinityFree free plan). The last run of the GitHub Actions FTPS
   deploy workflow was on 2026-12-02 (commit `bb5b3f8`). Built on `main` since and **not deployed yet**: design B2,
   the accessibility fixes, and games that load on "התחלת המשחק".
-- **Tests:** 231 PHP checks (`tests/run.php`), 9 ZIP tests and 44 contrast checks (`tests/js/*.test.mjs`). All run
+- **Tests:** 242 PHP checks (`tests/run.php`), 9 ZIP tests and 44 contrast checks (`tests/js/*.test.mjs`). All run
   in `test.yml`.
 - **Design:** the owner chose **B2, "אלבום מדבקות" (sticker album)** on 2026-12-03. Built on `main`, not yet
   deployed (see "Design rework" below).
@@ -31,8 +31,8 @@ Last reconciled: 2026-12-03.
 5. (Done 2026-12-02: sample game and summary; server check page; known-browser login counter and global limit;
    Hebrew `ErrorDocument` pages; no browser-default validation message can appear.)
 6. **Agent:** deck title auto-fill (server reads the Google page title; empty on failure) and the deck viewer page.
-7. **Agent:** drag reorder, image blocks in summaries, conflict detection for grade and topic renames,
-   replacing a game's file in place.
+7. **Agent:** drag reorder, image blocks in summaries, conflict detection for grade and topic renames. (Done
+   2026-12-03: replacing a game's file in place.)
 8. (Done 2026-12-03: accessibility pass with `tools/a11y-check.js`, see "Design rework".) **Agent:** a pass over every
    error state for English and RTL, timed phone-size deck add, daily-hit estimate per page view.
 9. **Decision pending:** HSTS. Check that the free certificate renews on its own first; an expired certificate
@@ -69,6 +69,9 @@ Last reconciled: 2026-12-03.
 - The logo (`assets/logo.webp`, 170x150, white background) is small and looks soft on a projector; a larger copy
   would help.
 - Deleting is always to the recycle bin; there is no permanent delete.
+- Old game versions stay in `game_sources` after a file is replaced, and backups carry every stored version, so
+  each replacement can add up to 1 MB to the database and the backup. Fine at school scale; pruning unused sources
+  would need a decision (it ends the "nothing is ever lost" rule).
 
 ## What was built (all on `main` and live unless marked)
 
@@ -94,6 +97,13 @@ a same-origin frame that runs the game in the nested sandbox (`docs/plan.md`). S
 for the four module games), the module bar built by the topic page, "המצגות של הנושא" button, auto-height frames
 (cap 12000 px), fullscreen with an iPhone fallback. `tools/adapt-games.php` makes the adapted copies of the four
 supplied games. Checked in a browser: points set in module 1 appeared in module 2.
+**Replacing a game's file** (2026-12-03, on `main`, not deployed): the game's "עריכה" page takes an optional new
+file, checked like an upload. It keeps the game's place, title, status and progress group; the save goes through
+the same version check as any edit (on a conflict the teacher picks the file again). A new `game_sources` row is
+written, so a copy made with "שכפול" keeps the old game and the old source stays in the database. A published
+game changes for students at once; the form and the message say so. Teacher guide updated. Tests: bad file, over
+1 MB, missing CSRF, signed out, stale version, success, copy unchanged, save without a file. Checked in Chromium at
+390 and 1280 px: upload through the page, no sideways scroll.
 
 ### Summaries and Gemini
 `/admin/summary`: copy a Hebrew Gemini prompt, import the reply ("ייבוא חכם"), editable cards with problems
