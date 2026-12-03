@@ -255,7 +255,7 @@ node --test 'tests/js/*.test.mjs'
 
 ## Credits and licence
 
-Built by אלון גנשפט and עידו פלנר. Copyright © 2026, all rights reserved: see `LICENSE`. The repository is public
+Built by Alon Genshaft (אלון גנשפט) and Ido Fellner (עידו פלנר). Copyright © 2026, all rights reserved: see `LICENSE`. The repository is public
 to read, but no licence is granted to copy, change or reuse the code. The fonts keep their own licence (OFL), the
 school logo belongs to the school, and teacher content belongs to its authors. Versions up to commit `07038ea`
 were released under the Apache License 2.0.
