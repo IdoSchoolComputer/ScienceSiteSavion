@@ -211,7 +211,7 @@ notices, and the admin equivalents.
 
 **Behaviour change proposed with the redesign:** load a game only when the student presses "התחלת המשחק"
 (today every game on a topic page loads at once). This saves data on phones and requests against the daily limit,
-and makes the topic page open faster. Needs the owner's OK.
+and makes the topic page open faster. Approved by the owner on 2026-12-03 and built.
 
 ## 6. Build stages (after the owner chooses)
 
@@ -231,8 +231,8 @@ Each step is a separate commit; the site keeps working after every step.
 
 1. Direction: A, B, C, or a mix (say which parts).
 2. Topic colour and icon chosen by teachers in the admin, or fixed by the site? (Recommended: teachers choose from a short list.)
-3. Load games on "התחלת המשחק" instead of immediately? (Recommended: yes.)
-4. Hero wording ("לומדים מדעים, בקצב שלכם" is a placeholder).
+3. Load games on "התחלת המשחק" instead of immediately? **Decided: yes** (2026-12-03, built).
+4. Hero wording: **decided: keep** "לומדים מדעים, בקצב שלכם" (2026-12-03).
 
 ## 8. Not verified
 
