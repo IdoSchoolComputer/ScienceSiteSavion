@@ -497,6 +497,24 @@ $check('an empty grade name is refused', (int) $db->value('SELECT COUNT(*) FROM 
 $post('/admin/topic/edit', ['csrf' => $token(), 'id' => (string) $bodyTopic, 'grade' => (string) $newGrade, 'name' => 'גוף האדם']);
 $check('a topic can be renamed and moved to another grade', $db->one('SELECT name, grade_id FROM topics WHERE id = ?', [$bodyTopic]) === ['name' => 'גוף האדם', 'grade_id' => $newGrade]);
 $check('renamed topic appears in navigation', str_contains($get('/')->body, 'גוף האדם') && str_contains($get('/')->body, 'כיתה ט׳'));
+// Two teachers renaming the same grade or topic: the second save is held back, not silently lost.
+$gradeVersion = (int) $db->value('SELECT version FROM grades WHERE id = ?', [$newGrade]);
+$check('the grades page carries each version', str_contains($get('/admin/structure')->body, 'name="version" value="' . $gradeVersion . '"'));
+$post('/admin/grade', ['csrf' => $token(), 'id' => (string) $newGrade, 'name' => 'כיתה ט (מורה א)', 'version' => (string) $gradeVersion]);
+$clash = $post('/admin/grade', ['csrf' => $token(), 'id' => (string) $newGrade, 'name' => 'כיתה ט (מורה ב)', 'version' => (string) $gradeVersion]);
+$check('a stale grade rename is held back and explained', $db->value('SELECT name FROM grades WHERE id = ?', [$newGrade]) === 'כיתה ט (מורה א)'
+    && $clash->status === 200 && str_contains($clash->body, 'מורה אחר שינה את הכיתה') && str_contains($clash->body, 'כיתה ט (מורה ב)'));
+$post('/admin/grade', ['csrf' => $token(), 'id' => (string) $newGrade, 'name' => 'כיתה ט׳', 'version' => (string) ($gradeVersion + 1)]);
+$check('a rename over the current version is saved', $db->value('SELECT name FROM grades WHERE id = ?', [$newGrade]) === 'כיתה ט׳');
+$topicVersion = (int) $db->value('SELECT version FROM topics WHERE id = ?', [$bodyTopic]);
+$post('/admin/topic/edit', ['csrf' => $token(), 'id' => (string) $bodyTopic, 'grade' => (string) $newGrade, 'name' => 'גוף האדם א', 'version' => (string) $topicVersion]);
+$clash = $post('/admin/topic/edit', ['csrf' => $token(), 'id' => (string) $bodyTopic, 'grade' => (string) $gradeId, 'name' => 'גוף האדם ב', 'color' => 'peach', 'version' => (string) $topicVersion]);
+$check('a stale topic edit is held back: name, grade and colour unchanged', $db->one('SELECT name, grade_id FROM topics WHERE id = ?', [$bodyTopic]) === ['name' => 'גוף האדם א', 'grade_id' => $newGrade]
+    && $db->value('SELECT color FROM topics WHERE id = ?', [$bodyTopic]) !== 'peach' && str_contains($clash->body, 'מורה אחר שינה את הנושא'));
+$post('/admin/topic/edit', ['csrf' => $token(), 'id' => (string) $bodyTopic, 'grade' => (string) $newGrade, 'name' => 'גוף האדם', 'version' => (string) ($topicVersion + 1)]);
+$check('a topic edit over the current version is saved', $db->value('SELECT name FROM topics WHERE id = ?', [$bodyTopic]) === 'גוף האדם');
+$check('a rename with a hostile version is refused', $post('/admin/grade', ['csrf' => $token(), 'id' => (string) $newGrade, 'name' => 'x', 'version' => '0'])->status === 200
+    && $db->value('SELECT name FROM grades WHERE id = ?', [$newGrade]) === 'כיתה ט׳');
 $post('/admin/topic/hide', ['csrf' => $token(), 'id' => (string) $bodyTopic]);
 $check('hidden topic is gone for students', !str_contains($get('/')->body, 'גוף האדם') && $get("/topic/$bodyTopic")->status === 404);
 $post('/admin/topic/show', ['csrf' => $token(), 'id' => (string) $bodyTopic]);

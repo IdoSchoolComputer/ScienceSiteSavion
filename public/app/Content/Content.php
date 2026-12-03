@@ -306,8 +306,8 @@ final class Content
      */
     public function adminTree(): array
     {
-        $grades = $this->db->all('SELECT id, name, hidden FROM grades WHERE deleted_at IS NULL ORDER BY position, id');
-        $topics = $this->db->all('SELECT id, grade_id, name, hidden, icon, color FROM topics WHERE deleted_at IS NULL ORDER BY position, id');
+        $grades = $this->db->all('SELECT id, name, hidden, version FROM grades WHERE deleted_at IS NULL ORDER BY position, id');
+        $topics = $this->db->all('SELECT id, grade_id, name, hidden, icon, color, version FROM topics WHERE deleted_at IS NULL ORDER BY position, id');
         $items = $this->db->all(
             'SELECT id, topic_id, type, title, status, hidden FROM items WHERE deleted_at IS NULL ORDER BY position, id'
         );
@@ -439,21 +439,48 @@ final class Content
         return $this->db->lastId();
     }
 
-    public function renameGrade(int $id, string $name): void
+    /**
+     * Renames a grade, but only over the version the teacher saw ($expectedVersion; null skips the check).
+     * False means another teacher changed it in between.
+     */
+    public function renameGrade(int $id, string $name, ?int $expectedVersion = null): bool
     {
-        $this->db->run('UPDATE grades SET name = ?, version = version + 1 WHERE id = ? AND deleted_at IS NULL', [$name, $id]);
+        return $this->db->run(
+            'UPDATE grades SET name = ?, version = version + 1 WHERE id = ? AND deleted_at IS NULL AND (? IS NULL OR version = ?)',
+            [$name, $id, $expectedVersion, $expectedVersion]
+        )->rowCount() === 1;
     }
 
-    /** Renames a topic and, if the grade changed, moves it to the end of the new grade. */
-    public function updateTopic(int $id, int $gradeId, string $name): void
+    /**
+     * Renames a topic and, if the grade changed, moves it to the end of the new grade. Only over the version the
+     * teacher saw ($expectedVersion; null skips the check); false means another teacher changed it in between.
+     */
+    public function updateTopic(int $id, int $gradeId, string $name, ?int $expectedVersion = null): bool
     {
-        $this->db->transaction(function () use ($id, $gradeId, $name): void {
+        return (bool) $this->db->transaction(function () use ($id, $gradeId, $name, $expectedVersion): bool {
+            $version = $this->db->value('SELECT version FROM topics WHERE id = ? AND deleted_at IS NULL FOR UPDATE', [$id]);
+            if ($version === null || ($expectedVersion !== null && (int) $version !== $expectedVersion)) {
+                return false;
+            }
             if ($this->gradeOfTopic($id) !== $gradeId) {
                 $position = (int) $this->db->value('SELECT COALESCE(MAX(position), 0) + 1 FROM topics WHERE grade_id = ?', [$gradeId]);
                 $this->db->run('UPDATE topics SET grade_id = ?, position = ? WHERE id = ?', [$gradeId, $position, $id]);
             }
             $this->db->run('UPDATE topics SET name = ?, version = version + 1 WHERE id = ? AND deleted_at IS NULL', [$name, $id]);
+            return true;
         });
+    }
+
+    public function gradeName(int $id): ?string
+    {
+        $name = $this->db->value('SELECT name FROM grades WHERE id = ? AND deleted_at IS NULL', [$id]);
+        return is_string($name) ? $name : null;
+    }
+
+    public function topicName(int $id): ?string
+    {
+        $name = $this->db->value('SELECT name FROM topics WHERE id = ? AND deleted_at IS NULL', [$id]);
+        return is_string($name) ? $name : null;
     }
 
     /** @return array{icon:string,color:string} */
