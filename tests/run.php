@@ -668,7 +668,7 @@ foreach (['/', "/topic/$topicId", '/grade/' . $gradeForStyle, '/search?q=', '/ad
     }
 }
 $check('no emoji left in student or admin pages' . ($emojiPages === [] ? '' : ' (' . implode(', ', $emojiPages) . ')'), $emojiPages === []);
-$check('every page credits its authors', str_contains($get('/')->body, 'נבנה על ידי אלון גנשפט ועידו פלנר') && str_contains($get('/admin')->body, 'אלון גנשפט ועידו פלנר')
+$check('every page credits its authors', str_contains($get('/')->body, 'נבנה על ידי עידו פלנר ואלון גנשפט') && str_contains($get('/admin')->body, 'עידו פלנר ואלון גנשפט')
     && str_contains((string) file_get_contents(dirname(__DIR__) . '/LICENSE'), 'All rights reserved'));
 $check('icons are inline SVG, hidden from screen readers', str_contains($get('/')->body, '<svg class="ic"') && str_contains($get('/')->body, 'aria-hidden="true"'));
 

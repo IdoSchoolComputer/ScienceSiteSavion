@@ -14,8 +14,8 @@ Last reconciled: 2026-12-03.
   in `test.yml`.
 - **Design:** the owner chose **B2, "אלבום מדבקות" (sticker album)** on 2026-12-03. Built and deployed (see
   "Design rework" below).
-- **Credits and licence (2026-12-03, owner's request):** footer on every page "נבנה על ידי אלון גנשפט ועידו
-  פלנר · © כל הזכויות שמורות"; `LICENSE` changed from Apache 2.0 to all rights reserved (fonts, logo and teacher
+- **Credits and licence (2026-12-03, owner's request):** footer on every page "נבנה על ידי עידו פלנר ואלון
+  גנשפט · © כל הזכויות שמורות"; `LICENSE` changed from Apache 2.0 to all rights reserved (fonts, logo and teacher
   content excluded; versions up to `07038ea` stay under Apache 2.0). Not deployed yet.
 - **Brief changes in force:** no quiz engine; games are uploaded HTML files; Gemini import is for summaries only
   (`docs/brief.md`, last section).

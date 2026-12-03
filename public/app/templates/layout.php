@@ -39,7 +39,7 @@
   <a class="top-link" href="/admin"><?= icon('lock') ?><span>כניסת מורים</span></a>
 </header>
 <main id="main"><?= $content ?></main>
-<footer class="credits"><p>נבנה על ידי אלון גנשפט ועידו פלנר · © <?= date('Y') ?> כל הזכויות שמורות</p></footer>
+<footer class="credits"><p>נבנה על ידי עידו פלנר ואלון גנשפט · © <?= date('Y') ?> כל הזכויות שמורות</p></footer>
 <?php if ($isAdmin): ?><script src="<?= e(asset('js/admin.js')) ?>" defer></script><?php endif ?>
 </body>
 </html>
