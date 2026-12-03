@@ -6,19 +6,20 @@ Last reconciled: 2026-12-03.
 
 ## Where things stand
 
-- **Live** at https://sciencesavion.infy.click (InfinityFree free plan). The last run of the GitHub Actions FTPS
-  deploy workflow was on 2026-12-02 (commit `bb5b3f8`). Built on `main` since and **not deployed yet**: design B2,
-  the accessibility fixes, and games that load on "התחלת המשחק".
+- **Live** at https://sciencesavion.infy.click (InfinityFree free plan). Deployed by the GitHub Actions FTPS
+  workflow on 2026-12-03 from commit `f030dfa` (run succeeded in about 1.5 minutes): design B2, the accessibility
+  fixes, games on "התחלת המשחק", game file replacement, rename conflicts and summary images are live. Not yet
+  looked at by the owner on the live site.
 - **Tests:** 269 PHP checks (`tests/run.php`), 9 ZIP tests and 44 contrast checks (`tests/js/*.test.mjs`). All run
   in `test.yml`.
-- **Design:** the owner chose **B2, "אלבום מדבקות" (sticker album)** on 2026-12-03. Built on `main`, not yet
-  deployed (see "Design rework" below).
+- **Design:** the owner chose **B2, "אלבום מדבקות" (sticker album)** on 2026-12-03. Built and deployed (see
+  "Design rework" below).
 - **Brief changes in force:** no quiz engine; games are uploaded HTML files; Gemini import is for summaries only
   (`docs/brief.md`, last section).
 
 ## Next steps, in order
 
-1. **Owner:** deploy, then look at the new design on a phone, a computer and the classroom projector. (Decided
+1. **Owner:** look at the new design (deployed 2026-12-03) on a phone, a computer and the classroom projector. (Decided
    2026-12-03: games load only on "התחלת המשחק", built; the hero wording "לומדים מדעים, בקצב שלכם" stays.)
 2. **Owner:** paste both copied prompts (summary, game) into real Gemini; send back the replies or the problems.
    Also check whether a teacher can get an `.html` file out of Gemini on a phone. Agent fixes whatever fails.
@@ -84,8 +85,7 @@ logo-based palette. Change password (needs the current one, min 8 characters, en
 ### Content and admin
 - Admin deck form (any Slides link form, preview, draft or publish; PowerPoint-in-Drive links get the "save as
   Google Slides" advice), topic form, content list grouped by grade and topic (edit, hide/show, duplicate, up/down,
-  preview, publish, bin), grades and topics manager, recycle bin, edit-conflict screen for items, and (2026-12-03,
-  on `main`, not deployed) for grade and topic renames: each form carries the version it was drawn from; a stale
+  preview, publish, bin), grades and topics manager, recycle bin, edit-conflict screen for items, and (2026-12-03) for grade and topic renames: each form carries the version it was drawn from; a stale
   save changes nothing (name, grade, colour) and the page shows both names and the saved version. The last grade
   and topic used are remembered.
 - Students: home (grades, topics, search, "נוספו לאחרונה"), grade pages, topic pages with decks, summaries, games,
@@ -99,7 +99,7 @@ a same-origin frame that runs the game in the nested sandbox (`docs/plan.md`). S
 for the four module games), the module bar built by the topic page, "המצגות של הנושא" button, auto-height frames
 (cap 12000 px), fullscreen with an iPhone fallback. `tools/adapt-games.php` makes the adapted copies of the four
 supplied games. Checked in a browser: points set in module 1 appeared in module 2.
-**Replacing a game's file** (2026-12-03, on `main`, not deployed): the game's "עריכה" page takes an optional new
+**Replacing a game's file** (2026-12-03): the game's "עריכה" page takes an optional new
 file, checked like an upload. It keeps the game's place, title, status and progress group; the save goes through
 the same version check as any edit (on a conflict the teacher picks the file again). A new `game_sources` row is
 written, so a copy made with "שכפול" keeps the old game and the old source stays in the database. A published
@@ -113,7 +113,7 @@ beside each, correction request, fact-check reminder, live preview, or write wit
 rules: `docs/gemini-formats.md`. Game prompt on the game upload screen. Checked at iPhone size: `230 V`,
 `P = V · I`, `H₂O` render correctly.
 
-**Image blocks** (2026-12-03, on `main`, not deployed): the summary editor has "+ תמונה" with the site's own file
+**Image blocks** (2026-12-03): the summary editor has "+ תמונה" with the site's own file
 picker. The image is stored like any upload (`FileStore`: content-sniffed, random name, outside the web root);
 only JPG, PNG, WEBP and GIF are accepted here. A chosen image is added whichever button is pressed, so it is never
 dropped. Each image needs a description (up to 300 characters): it is the `alt` text and the caption under the

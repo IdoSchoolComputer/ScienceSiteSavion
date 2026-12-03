@@ -32,11 +32,11 @@ Full detail and next steps: `docs/status.md`.
 | Student search, "נוספו לאחרונה", grade pages | Built, deployed 2026-12-02 |
 | Change password, Hebrew teacher guide in the admin | Built, deployed 2026-12-02 |
 | Backup and restore (browser-built ZIP, staged and previewed restore) | Built, deployed 2026-12-02 |
-| Visual design B2 "אלבום מדבקות": self-hosted fonts, SVG icons, topic colours and icons | Built and tested locally, not yet deployed |
-| Login limit: known browsers counted on their own (shared school address), global cap | Built and tested locally, not yet deployed |
-| Server check page for the owner (`/admin/check`) | Built and tested locally, not yet deployed |
-| Hebrew pages for blocked paths (`ErrorDocument`) and a static Hebrew 500 page | Built, checked under Apache locally, not yet deployed |
-| Sample game and summary, added and removed with one click | Built and tested locally, not yet deployed |
+| Visual design B2 "אלבום מדבקות": self-hosted fonts, SVG icons, topic colours and icons | Live since 2026-12-03 (owner check pending) |
+| Login limit: known browsers counted on their own (shared school address), global cap | Live since 2026-12-03 (owner check pending) |
+| Server check page for the owner (`/admin/check`) | Live since 2026-12-03 (owner check pending) |
+| Hebrew pages for blocked paths (`ErrorDocument`) and a static Hebrew 500 page | Live since 2026-12-03 (owner check pending) |
+| Sample game and summary, added and removed with one click | Live since 2026-12-03 (owner check pending) |
 | Drag reorder, deck title auto-fill, deck viewer page | Planned |
 | GitHub Actions test and FTPS deploy workflows | Working: first deploy 2026-12-02 (Actions → Deploy → Run workflow) |
 
