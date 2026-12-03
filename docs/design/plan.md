@@ -1,8 +1,7 @@
 # Design rework plan
 
-Status: **the owner chose direction B, "מחברת מעבדה" (lab notebook), and asked for a stronger version of it.
-Round 3 (section 4b) offers three sharper takes; waiting for the owner to pick one.** Nothing in the live site has
-changed yet.
+Status: **the owner chose B2, "אלבום מדבקות" (sticker album), on 2026-12-03, and it is built** (see
+`docs/status.md`, "Design rework"). The rest of this file is the record of how the choice was made.
 Written 2026-12-02. Read with `docs/brief.md` §4 (language and design) and `docs/plan.md`.
 
 ![Today vs three directions](comparison.png)

@@ -10,6 +10,7 @@ use App\Auth\RateLimiter;
 use App\Auth\Session;
 use App\Auth\TrustedDevice;
 use App\Content\Content;
+use App\Content\TopicStyle;
 use App\Content\Samples;
 use App\Db\Database;
 use App\Files\FileStore;
@@ -63,7 +64,7 @@ final class App
             return $this->notFound();
         }
         if ($request->path === '/') {
-            return $this->page('home', ['title' => 'מדעים סביון', 'grades' => $this->content->tree(), 'recent' => $this->content->recent(), 'isHome' => true]);
+            return $this->page('home', ['title' => 'מדעים סביון', 'grades' => $this->content->tree(), 'recent' => $this->content->recent(), 'featured' => $this->content->featuredGame(), 'isHome' => true]);
         }
         if ($request->path === '/search') {
             $query = is_string($request->query['q'] ?? null) ? mb_substr(trim($request->query['q']), 0, 100) : '';
@@ -786,6 +787,15 @@ final class App
             return $this->structurePage(['הנושא או הכיתה לא נמצאו. ייתכן שמורה אחר שינה אותם; רעננו את הדף.']);
         }
         $this->content->updateTopic($id, $gradeId, $name);
+        // A form without the pickers (or with nothing chosen) keeps the topic's current colour and icon.
+        if ($request->input('icon') !== '' || $request->input('color') !== '') {
+            $current = $this->content->topicStyle($id);
+            $this->content->setTopicStyle(
+                $id,
+                $request->input('icon') !== '' ? $request->input('icon') : $current['icon'],
+                $request->input('color') !== '' ? $request->input('color') : $current['color']
+            );
+        }
         $this->session->set('flash', ['הנושא נשמר.']);
         return Response::redirect('/admin/structure');
     }
@@ -945,7 +955,17 @@ final class App
                 $errors[] = 'בחרו כיתה.';
             }
             if ($errors === []) {
-                $this->session->set('last_topic', $this->content->addTopic($gradeId, $name));
+                $topicId = $this->content->addTopic($gradeId, $name);
+                // "auto" (or nothing) means: guess a colour and icon from the name; the teacher can change them later.
+                [$guessIcon, $guessColor] = TopicStyle::guess($name, $topicId);
+                $icon = $request->input('icon');
+                $color = $request->input('color');
+                $this->content->setTopicStyle(
+                    $topicId,
+                    isset(TopicStyle::ICONS[$icon]) ? $icon : $guessIcon,
+                    isset(TopicStyle::COLORS[$color]) ? $color : $guessColor
+                );
+                $this->session->set('last_topic', $topicId);
                 return Response::redirect('/admin');
             }
         }
@@ -954,6 +974,8 @@ final class App
             'grades' => $this->content->adminGrades(),
             'name' => $name,
             'gradeId' => $gradeId,
+            'icon' => $request->input('icon') ?: 'auto',
+            'color' => $request->input('color') ?: 'auto',
             'errors' => $errors,
         ]);
     }

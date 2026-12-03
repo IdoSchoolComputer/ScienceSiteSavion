@@ -9,16 +9,18 @@ Last reconciled: 2026-12-02.
 - **Live** at https://sciencesavion.infy.click (InfinityFree free plan). Deployed by the GitHub Actions FTPS
   workflow on 2026-12-02 from commit `98e388c`. Later commits on `main` only touch docs (design research,
   mockups) and the workflow's `actions/checkout` pin, so the live code equals `main`.
-- **Tests:** 217 PHP checks (`tests/run.php`) and 9 ZIP tests (`tests/js/zip.test.mjs`). Both run in `test.yml`.
-- **Design rework:** waiting for the owner. **Do not restyle the site until the owner picks a direction**
-  (see "Design rework" below).
+- **Tests:** 230 PHP checks (`tests/run.php`), 9 ZIP tests and 44 contrast checks (`tests/js/*.test.mjs`). All run
+  in `test.yml`.
+- **Design:** the owner chose **B2, "אלבום מדבקות" (sticker album)** on 2026-12-03. Built on `main`, not yet
+  deployed (see "Design rework" below).
 - **Brief changes in force:** no quiz engine; games are uploaded HTML files; Gemini import is for summaries only
   (`docs/brief.md`, last section).
 
 ## Next steps, in order
 
-1. **Owner:** pick a design direction (B1 recommended) and answer the four questions in `docs/design/plan.md` §7.
-   Then build `docs/design/plan.md` §6 step by step.
+1. **Owner:** deploy, then look at the new design on a phone, a computer and the classroom projector. Still open
+   from `docs/design/plan.md` §7: load games only on "התחלת המשחק"? (not done; games still load at once) and the
+   hero wording ("לומדים מדעים, בקצב שלכם" is in use).
 2. **Owner:** paste both copied prompts (summary, game) into real Gemini; send back the replies or the problems.
    Also check whether a teacher can get an `.html` file out of Gemini on a phone. Agent fixes whatever fails.
 3. **Owner, on the live site:** upload the four adapted games (module 1, 453 KB, first), then check progress backup
@@ -145,11 +147,30 @@ Live-host notes: database connection, migrations, seed, home page, topic pages, 
 were verified by the owner's session. HTTPS, rewrite rules, long cache headers, and blocked `app/` and
 `config/` were seen. A private error log is at `htdocs/uploads/private/errors.log`.
 
-## Design rework (2026-12-02)
+## Design rework
 
-The owner finds the current look ugly and chose direction B, "מחברת מעבדה", asking for a stronger version. Round 3
-offers B1 (lab journal, recommended), B2 (sticker album), B3 (index cards). Diagnosis, research, mockups and
-build stages are in `docs/design/plan.md`. Nothing live has changed. The 2x2 deck grid on the home page was
+2026-12-02: the owner found the old look ugly; research, three directions, then three takes on the lab notebook
+(`docs/design/plan.md`). 2026-12-03: the owner chose **B2, "אלבום מדבקות"**, and it was built (on `main`, not yet
+deployed):
+
+- **Fonts** self-hosted, OFL (`public/assets/fonts/OFL.txt`): Secular One (headings), Assistant (text, variable
+  400–800), Gveret Levin (handwriting, a few notes only); Hebrew and Latin subsets, about 86 KB in all, loaded
+  only when used. Rubik removed.
+- **Icons:** one inline SVG set in `icon()` (`helpers.php`); every emoji is gone (a test scans 11 pages).
+- **Topic sticker colour and icon** (migration 004, `TopicStyle`): six colours, twelve icons with Hebrew names.
+  Existing topics got a guess from their name (matter: atom/sky, the cell: cell/mint, body: heart/pink, energy:
+  bolt/lilac, review: book/lemon). New topics: "לפי השם" by default; teachers change them in "כיתות ונושאים"
+  under "צבע וסמל". Unknown values fall back to flask/sky. Backups now carry them; older backups get a guess.
+- **Student pages:** dark header with the logo as a round sticker and grade menus; home with label-tape titles,
+  die-cut topic stickers (numbered, alternately tilted, straight on hover), the newest game as a taped photo with a
+  "חדש!" stamp (the logo as a big sticker when there is no game); topic page with a sticker header in the topic's
+  colour, jump links with counts, games in a taped frame; grade, search, summary and error pages to match.
+- **Admin:** same tokens and components, no tilt.
+- **Checks:** all text/background pairs pass WCAG AA (`tests/js/contrast.test.mjs` reads the tokens from
+  `app.css`). Checked in Chromium at 1280 and 390 px: home, topic, grade, search, summary, not-found, admin start,
+  topics manager, new topic, summary import; no horizontal scroll, fonts load, no script errors. Reduced motion
+  removes tilts and transitions.
+- **Not verified:** iPhone and Windows rendering, the projector, screen readers beyond the markup. The 2x2 deck grid on the home page was
 written then dropped by the owner; it is in `git stash`, not in the repo.
 
 ## Extra ideas (not being built)

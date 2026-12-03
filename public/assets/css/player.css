@@ -1,8 +1,8 @@
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { display: flex; flex-direction: column; font-family: system-ui, sans-serif; background: #fff; }
-.bar { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .35rem .75rem; background: #1f1f1c; color: #fff; font-size: .95rem; }
-.bar button { font: inherit; font-weight: 600; margin-inline-start: .4rem; padding: .3rem .8rem; border: 0; border-radius: .4rem; background: #f8e820; color: #1c1c1c; cursor: pointer; }
+.bar { display: flex; justify-content: space-between; align-items: center; gap: .5rem; padding: .35rem .75rem; background: #161616; color: #fff; font-size: .95rem; }
+.bar button { font: inherit; font-weight: 600; margin-inline-start: .4rem; padding: .3rem .8rem; border: 0; border-radius: .4rem; background: #FFD60A; color: #161616; cursor: pointer; }
 .embedded, .embedded body { height: auto; }
 .embedded .bar strong { display: none; }
 .embedded .bar { justify-content: flex-end; }

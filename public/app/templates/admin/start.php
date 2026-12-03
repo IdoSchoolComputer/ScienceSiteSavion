@@ -1,22 +1,21 @@
 <?php $active = 'start'; require __DIR__ . '/_nav.php' ?>
 <h1>מה תרצו להוסיף?</h1>
 <ul class="tiles">
-  <li><a class="tile" href="/admin/deck"><span class="icon" aria-hidden="true">📑</span>מצגת</a></li>
-  <li><a class="tile" href="/admin/summary"><span class="icon" aria-hidden="true">📝</span>סיכום</a></li>
-  <li><a class="tile" href="/admin/game"><span class="icon" aria-hidden="true">🎮</span>משחק</a></li>
-  <li><a class="tile" href="/admin/link"><span class="icon" aria-hidden="true">🔗</span>קישור או קובץ</a></li>
-  <li><a class="tile" href="/admin/topic"><span class="icon" aria-hidden="true">🗂️</span>נושא חדש</a></li>
+  <li><a class="tile" href="/admin/deck"><span class="icon"><?= icon('slides') ?></span>מצגת</a></li>
+  <li><a class="tile" href="/admin/summary"><span class="icon"><?= icon('summary') ?></span>סיכום</a></li>
+  <li><a class="tile" href="/admin/game"><span class="icon"><?= icon('game') ?></span>משחק</a></li>
+  <li><a class="tile" href="/admin/link"><span class="icon"><?= icon('link') ?></span>קישור או קובץ</a></li>
+  <li><a class="tile" href="/admin/topic"><span class="icon"><?= icon('folder') ?></span>נושא חדש</a></li>
 </ul>
 
 <h2>התוכן באתר</h2>
 <p class="hint">החצים משנים את הסדר שבו התלמידים רואים את החומרים בנושא. "הסתרה" מעלימה מהתלמידים בלי למחוק.</p>
-<?php $types = ['deck' => '📑 מצגת', 'game' => '🎮 משחק', 'summary' => '📝 סיכום', 'link' => '🔗 קישור', 'file' => '📎 קובץ'] ?>
 <?php foreach ($tree as $grade): ?>
   <section class="admin-grade">
     <h3><?= e($grade['name']) ?><?= $grade['hidden'] ? ' <span class="tag">מוסתרת</span>' : '' ?></h3>
     <?php foreach ($grade['topics'] as $topic): ?>
-      <div class="admin-topic">
-        <h4><?= e($topic['name']) ?><?= $topic['hidden'] ? ' <span class="tag">מוסתר</span>' : '' ?></h4>
+      <div class="admin-topic c-<?= e(\App\Content\TopicStyle::color((string) $topic['color'])) ?>">
+        <h4><?= icon(\App\Content\TopicStyle::icon((string) $topic['icon'])) ?><?= e($topic['name']) ?><?= $topic['hidden'] ? ' <span class="tag">מוסתר</span>' : '' ?></h4>
         <?php if ($topic['items'] === []): ?><p class="hint">אין עדיין חומרים בנושא הזה.</p><?php endif ?>
         <?php $count = count($topic['items']) ?>
         <?php foreach ($topic['items'] as $index => $item): ?>
@@ -24,7 +23,7 @@
           <article class="card item-row" id="item-<?= $id ?>">
             <div class="item-info">
               <strong><?= e($item['title']) ?></strong>
-              <small><?= e($types[$item['type']] ?? '') ?>
+              <small><?= icon(item_icon($item['type'])) ?><?= e(item_type($item['type'])) ?>
                 <?php if ($item['status'] === 'draft'): ?><span class="tag">טיוטה</span><?php endif ?>
                 <?php if ($item['hidden']): ?><span class="tag">מוסתר</span><?php endif ?>
               </small>

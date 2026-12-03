@@ -25,7 +25,8 @@ Where files disagree: the brief's last section, then `docs/plan.md`, then the re
 - No quiz engine, quiz editor, points, ranks or avatar: games are complete HTML files.
 - Integrate no AI API and require no API keys. Teachers use Gemini by copy and paste only.
 - Use only the official school logo from `assets/` (`logo.webp`). Never draw, recreate or generate one.
-- Do not restyle the site until the owner picks a design direction (`docs/design/plan.md`).
+- The design is B2, "אלבום מדבקות" (`docs/design/plan.md` §4b, `docs/status.md`). Keep new screens in it; do not
+  change direction without the owner. Every colour pair must pass `tests/js/contrast.test.mjs`.
 - Never ask the owner to paste secrets into chat; say where to type them (File Manager, GitHub Secrets).
 
 ## Commands

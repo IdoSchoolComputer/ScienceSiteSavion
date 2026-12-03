@@ -25,9 +25,15 @@ final class Content
     public function tree(): array
     {
         $grades = $this->db->all('SELECT id, name FROM grades WHERE hidden = 0 AND deleted_at IS NULL ORDER BY position, id');
-        $topics = $this->db->all('SELECT id, grade_id, name FROM topics WHERE hidden = 0 AND deleted_at IS NULL ORDER BY position, id');
+        $topics = $this->db->all('SELECT id, grade_id, name, icon, color FROM topics WHERE hidden = 0 AND deleted_at IS NULL ORDER BY position, id');
+        $number = 0;
         foreach ($grades as &$grade) {
             $grade['topics'] = array_values(array_filter($topics, static fn (array $t): bool => $t['grade_id'] === $grade['id']));
+            // A running number across the site, shown on each topic sticker.
+            foreach ($grade['topics'] as &$topic) {
+                $topic['num'] = ++$number;
+            }
+            unset($topic);
         }
         return $grades;
     }
@@ -50,6 +56,16 @@ final class Content
             'SELECT i.id, i.type, i.title, i.published_at, t.id AS topic_id, t.name AS topic_name, g.name AS grade_name
              FROM ' . self::JOINED . ' WHERE ' . self::VISIBLE . '
              ORDER BY i.published_at DESC, i.id DESC LIMIT ' . max(1, min(50, $limit))
+        );
+    }
+
+    /** The newest published game, for the "חדש באתר" card on the home page. @return array<string,mixed>|null */
+    public function featuredGame(): ?array
+    {
+        return $this->db->one(
+            'SELECT i.id, i.title, t.id AS topic_id, t.name AS topic_name, t.icon, t.color, g.name AS grade_name
+             FROM ' . self::JOINED . ' WHERE ' . self::VISIBLE . " AND i.type = 'game'
+             ORDER BY i.published_at DESC, i.id DESC LIMIT 1"
         );
     }
 
@@ -78,7 +94,7 @@ final class Content
         }
         return [
             'topics' => $this->db->all(
-                'SELECT t.id, t.name, g.name AS grade_name FROM topics t JOIN grades g ON g.id = t.grade_id
+                'SELECT t.id, t.name, t.icon, t.color, g.name AS grade_name FROM topics t JOIN grades g ON g.id = t.grade_id
                  WHERE t.hidden = 0 AND t.deleted_at IS NULL AND g.hidden = 0 AND g.deleted_at IS NULL AND '
                 . implode(' AND ', $topicWhere) . ' ORDER BY g.position, g.id, t.position, t.id LIMIT 20',
                 $topicParams
@@ -96,7 +112,7 @@ final class Content
     public function visibleTopic(int $id): ?array
     {
         return $this->db->one(
-            'SELECT t.id, t.name, g.id AS grade_id, g.name AS grade_name FROM topics t JOIN grades g ON g.id = t.grade_id
+            'SELECT t.id, t.name, t.icon, t.color, g.id AS grade_id, g.name AS grade_name FROM topics t JOIN grades g ON g.id = t.grade_id
              WHERE t.id = ? AND t.hidden = 0 AND t.deleted_at IS NULL AND g.hidden = 0 AND g.deleted_at IS NULL',
             [$id]
         );
@@ -291,7 +307,7 @@ final class Content
     public function adminTree(): array
     {
         $grades = $this->db->all('SELECT id, name, hidden FROM grades WHERE deleted_at IS NULL ORDER BY position, id');
-        $topics = $this->db->all('SELECT id, grade_id, name, hidden FROM topics WHERE deleted_at IS NULL ORDER BY position, id');
+        $topics = $this->db->all('SELECT id, grade_id, name, hidden, icon, color FROM topics WHERE deleted_at IS NULL ORDER BY position, id');
         $items = $this->db->all(
             'SELECT id, topic_id, type, title, status, hidden FROM items WHERE deleted_at IS NULL ORDER BY position, id'
         );
@@ -428,6 +444,22 @@ final class Content
             }
             $this->db->run('UPDATE topics SET name = ?, version = version + 1 WHERE id = ? AND deleted_at IS NULL', [$name, $id]);
         });
+    }
+
+    /** @return array{icon:string,color:string} */
+    public function topicStyle(int $id): array
+    {
+        $row = $this->db->one('SELECT icon, color FROM topics WHERE id = ?', [$id]);
+        return ['icon' => TopicStyle::icon((string) ($row['icon'] ?? '')), 'color' => TopicStyle::color((string) ($row['color'] ?? ''))];
+    }
+
+    /** Sets a topic's sticker colour and icon (values outside TopicStyle's lists fall back to the defaults). */
+    public function setTopicStyle(int $id, string $icon, string $color): void
+    {
+        $this->db->run(
+            'UPDATE topics SET icon = ?, color = ?, version = version + 1 WHERE id = ? AND deleted_at IS NULL',
+            [TopicStyle::icon($icon), TopicStyle::color($color), $id]
+        );
     }
 
     /** @param 'grades'|'topics'|'items' $table */

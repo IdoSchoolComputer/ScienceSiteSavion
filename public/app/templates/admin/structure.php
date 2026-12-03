@@ -29,11 +29,15 @@
     <?php $topicCount = count($grade['topics']) ?>
     <?php foreach ($grade['topics'] as $tIndex => $topic): ?>
       <?php $kind = 'topic'; $id = (int) $topic['id'] ?>
-      <div class="admin-topic">
+      <div class="admin-topic c-<?= e(\App\Content\TopicStyle::color((string) $topic['color'])) ?>">
         <form method="post" action="/admin/topic/edit" class="rename">
           <?= $csrf ?><input type="hidden" name="id" value="<?= $id ?>">
           <label for="topic-<?= $id ?>">שם הנושא<?= $topic['hidden'] ? ' <span class="tag">מוסתר</span>' : '' ?></label>
           <input id="topic-<?= $id ?>" name="name" type="text" maxlength="150" value="<?= e($topic['name']) ?>">
+          <details class="style-details">
+            <summary><?= icon(\App\Content\TopicStyle::icon((string) $topic['icon'])) ?> צבע וסמל</summary>
+            <?php $styleIcon = (string) $topic['icon']; $styleColor = (string) $topic['color']; $styleAuto = false; require __DIR__ . '/_topic_style.php' ?>
+          </details>
           <label for="topic-grade-<?= $id ?>">כיתה</label>
           <span class="rename-row">
             <select id="topic-grade-<?= $id ?>" name="grade">
