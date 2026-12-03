@@ -389,6 +389,12 @@ final class Backup
                     return null;
                 }
                 $clean = SummaryParser::cleanBlocks($blocks);
+                foreach ($clean as $block) {
+                    // An image block must point at an image in this same backup.
+                    if ($block['type'] === 'image' && !str_starts_with((string) ($out['files'][$block['file_id']]['mime'] ?? ''), 'image/')) {
+                        return null;
+                    }
+                }
                 return count($clean) === count($blocks) ? ['abstract' => $abstract, 'blocks' => $clean] : null;
             case 'link':
                 $url = $data['url'] ?? null;

@@ -100,20 +100,26 @@ final class SummaryParser
     /**
      * Keeps only known block types and fields, as plain trimmed strings.
      * @param array<mixed> $blocks
-     * @return list<array{type:string,text:string,definition:string}>
+     * @return list<array{type:string,text:string,definition:string,file_id?:int}>
      */
     public static function cleanBlocks(array $blocks): array
     {
         $clean = [];
         foreach ($blocks as $block) {
-            if (!is_array($block) || !in_array($block['type'] ?? '', ['heading', 'paragraph', 'bullet', 'term'], true)) {
+            if (!is_array($block) || !in_array($block['type'] ?? '', ['heading', 'paragraph', 'bullet', 'term', 'image'], true)) {
                 continue;
             }
-            $clean[] = [
+            $row = [
                 'type' => $block['type'],
                 'text' => trim(str_replace(["\r", "\n"], ' ', (string) ($block['text'] ?? ''))),
                 'definition' => $block['type'] === 'term' ? trim(str_replace(["\r", "\n"], ' ', (string) ($block['definition'] ?? ''))) : '',
             ];
+            if ($block['type'] === 'image') {
+                // Added in the editor only (Gemini cannot send images). The text is the image's description.
+                $file = $block['file_id'] ?? 0;
+                $row['file_id'] = is_int($file) && $file > 0 ? $file : (is_string($file) && preg_match('/^[1-9]\d{0,8}$/', $file) ? (int) $file : 0);
+            }
+            $clean[] = $row;
         }
         return $clean;
     }
@@ -122,7 +128,7 @@ final class SummaryParser
      * Hebrew problems for a summary (parsed or edited), each tied to a block index or null for the whole summary.
      * @param list<array{type:string,text:string,definition:string}> $blocks
      * @param list<string> $unrecognized
-     * @return list<array{block:int|null,text:string}>
+     * @return list<array{block:int|null,text:string,local?:bool}>
      */
     public static function problems(string $title, array $blocks, array $unrecognized = []): array
     {
@@ -135,11 +141,23 @@ final class SummaryParser
         if ($blocks === []) {
             $problems[] = ['block' => null, 'text' => 'לא נמצא תוכן לסיכום (חלק, פסקה, נקודה או מושג).'];
         }
-        $names = ['heading' => 'בחלק', 'paragraph' => 'בפסקה', 'bullet' => 'בנקודה', 'term' => 'במושג'];
+        $names = ['heading' => 'בחלק', 'paragraph' => 'בפסקה', 'bullet' => 'בנקודה', 'term' => 'במושג', 'image' => 'בתמונה'];
         $counts = [];
         foreach ($blocks as $index => $block) {
             $counts[$block['type']] = ($counts[$block['type']] ?? 0) + 1;
             $where = $names[$block['type']] . ' ' . $counts[$block['type']];
+            if ($block['type'] === 'image') {
+                // Fixed in the editor, never by Gemini: 'local' keeps these out of the correction request.
+                if (($block['file_id'] ?? 0) === 0) {
+                    $problems[] = ['block' => $index, 'local' => true, 'text' => $where . ' חסר קובץ, או שהקובץ לא נמצא. מחקו אותה והוסיפו את התמונה שוב.'];
+                }
+                if (trim($block['text']) === '') {
+                    $problems[] = ['block' => $index, 'local' => true, 'text' => $where . ' חסר תיאור. כתבו במשפט קצר מה רואים בה, בשביל תלמידים שלא רואים את התמונה.'];
+                } elseif (mb_strlen($block['text']) > 300) {
+                    $problems[] = ['block' => $index, 'local' => true, 'text' => $where . ' התיאור ארוך מ-300 תווים.'];
+                }
+                continue;
+            }
             if (trim($block['text']) === '') {
                 $problems[] = ['block' => $index, 'text' => $where . ($block['type'] === 'term' ? ' חסר המושג עצמו.' : ' אין טקסט.')];
             }
@@ -168,7 +186,7 @@ final class SummaryParser
         $lines = ['בסיכום ששלחת יש כמה בעיות. תקן אותן והחזר את כל הסיכום מחדש, באותו פורמט בדיוק,'
             . ' בין השורה "=== סיכום ===" לשורה "=== סוף ===", בלי שום טקסט לפני או אחרי:'];
         foreach ($problems as $problem) {
-            if ($problem['block'] !== -1) {
+            if ($problem['block'] !== -1 && !($problem['local'] ?? false)) {
                 $lines[] = '- ' . $problem['text'];
             }
         }

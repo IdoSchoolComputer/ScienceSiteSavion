@@ -9,7 +9,7 @@ Last reconciled: 2026-12-03.
 - **Live** at https://sciencesavion.infy.click (InfinityFree free plan). The last run of the GitHub Actions FTPS
   deploy workflow was on 2026-12-02 (commit `bb5b3f8`). Built on `main` since and **not deployed yet**: design B2,
   the accessibility fixes, and games that load on "התחלת המשחק".
-- **Tests:** 248 PHP checks (`tests/run.php`), 9 ZIP tests and 44 contrast checks (`tests/js/*.test.mjs`). All run
+- **Tests:** 269 PHP checks (`tests/run.php`), 9 ZIP tests and 44 contrast checks (`tests/js/*.test.mjs`). All run
   in `test.yml`.
 - **Design:** the owner chose **B2, "אלבום מדבקות" (sticker album)** on 2026-12-03. Built on `main`, not yet
   deployed (see "Design rework" below).
@@ -31,8 +31,8 @@ Last reconciled: 2026-12-03.
 5. (Done 2026-12-02: sample game and summary; server check page; known-browser login counter and global limit;
    Hebrew `ErrorDocument` pages; no browser-default validation message can appear.)
 6. **Agent:** deck title auto-fill (server reads the Google page title; empty on failure) and the deck viewer page.
-7. **Agent:** drag reorder, image blocks in summaries. (Done 2026-12-03: replacing a game's file in place;
-   conflict detection for grade and topic renames.)
+7. **Agent:** drag reorder. (Done 2026-12-03: replacing a game's file in place; conflict detection for grade and
+   topic renames; image blocks in summaries.)
 8. (Done 2026-12-03: accessibility pass with `tools/a11y-check.js`, see "Design rework".) **Agent:** a pass over every
    error state for English and RTL, timed phone-size deck add, daily-hit estimate per page view.
 9. **Decision pending:** HSTS. Check that the free certificate renews on its own first; an expired certificate
@@ -112,6 +112,18 @@ game changes for students at once; the form and the message say so. Teacher guid
 beside each, correction request, fact-check reminder, live preview, or write without Gemini. Format and parser
 rules: `docs/gemini-formats.md`. Game prompt on the game upload screen. Checked at iPhone size: `230 V`,
 `P = V · I`, `H₂O` render correctly.
+
+**Image blocks** (2026-12-03, on `main`, not deployed): the summary editor has "+ תמונה" with the site's own file
+picker. The image is stored like any upload (`FileStore`: content-sniffed, random name, outside the web root);
+only JPG, PNG, WEBP and GIF are accepted here. A chosen image is added whichever button is pressed, so it is never
+dropped. Each image needs a description (up to 300 characters): it is the `alt` text and the caption under the
+image. Students load it from `/summary/{id}/image/{file}`, served only while that summary is visible and only for
+files it uses; the editor preview uses `/admin/summary/image` (teachers only). An image block may point only at a
+stored image (a hostile or missing ID shows as "חסר קובץ"). Backups carry them; a restored summary pointing at a
+missing image is refused. Tests: no file, PDF, PHP named `.png`, CSRF, signed out, missing description, hostile
+IDs, picked file with another button, escaping, serving, unused file, hidden summary, admin preview, backups.
+Checked in Chromium at 390 and 1280 px: upload, preview, publish, student page; no sideways scroll; a11y passes.
+An image added and then removed before saving stays in `uploads/files` (nothing is deleted for good).
 
 ### Links and files
 `/admin/link`: `https://` links, one image (JPG, PNG, WEBP, GIF) or PDF up to the smaller of 10 MB and PHP's

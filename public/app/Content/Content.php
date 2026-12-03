@@ -156,6 +156,24 @@ final class Content
         return $id > 0 ? $id : null;
     }
 
+    /**
+     * Which of these file IDs are stored images (summary image blocks may point only at those).
+     * @param list<mixed> $ids
+     * @return list<int>
+     */
+    public function imageFileIds(array $ids): array
+    {
+        $ids = array_values(array_unique(array_filter(array_map('intval', array_filter($ids, 'is_int')), static fn (int $id): bool => $id > 0)));
+        if ($ids === []) {
+            return [];
+        }
+        $rows = $this->db->all(
+            'SELECT id FROM files WHERE id IN (' . implode(',', array_fill(0, count($ids), '?')) . ") AND mime LIKE 'image/%'",
+            $ids
+        );
+        return array_map(static fn (array $r): int => (int) $r['id'], $rows);
+    }
+
     /** A link or file item. @param array<string,mixed> $data url, or file_id */
     public function addResource(int $topicId, string $type, string $title, array $data, bool $publish): int
     {
