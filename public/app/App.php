@@ -103,6 +103,19 @@ final class App
                 return $this->page('summary', ['title' => $summary['title'], 'summary' => $summary]);
             }
         }
+        // An image inside a summary: served only while that summary is visible to students.
+        if (preg_match('#^/summary/(\d{1,9})/image/(\d{1,9})$#', $request->path, $match)) {
+            $summary = $this->content->visibleSummary((int) $match[1]);
+            $fileId = (int) $match[2];
+            $used = $summary !== null && in_array($fileId, array_map(
+                static fn (mixed $b): int => is_array($b) && ($b['type'] ?? '') === 'image' ? (int) ($b['file_id'] ?? 0) : 0,
+                $summary['blocks']
+            ), true);
+            $file = $used ? $this->files->find($fileId) : null;
+            if ($file !== null && str_starts_with($file['mime'], 'image/')) {
+                return $this->sendFile($file, false);
+            }
+        }
         if (preg_match('#^/game/(\d{1,9})$#', $request->path, $match)) {
             // Only a signed-in teacher may open a draft (the admin preview). Students have no
             // session cookie, and looking for a login must not start a session for them.
@@ -194,6 +207,7 @@ final class App
                 '/admin/backup' => $this->adminPage('admin/backup', ['title' => 'גיבוי ושחזור', 'counts' => $this->backup->counts(), 'lastBackup' => $this->settings->get('last_backup_at')]),
                 '/admin/backup/content' => $this->backupContent(),
                 '/admin/backup/file' => $this->backupFile((int) ($request->query['id'] ?? 0)),
+                '/admin/summary/image' => $this->summaryImage((int) ($request->query['file'] ?? 0)),
                 '/admin/structure' => $this->structurePage(),
                 '/admin/bin' => $this->adminPage('admin/bin', ['title' => 'סל המחזור', 'bin' => $this->content->recycleBin(), 'flash' => $this->flash()]),
                 default => $this->notFound(),
@@ -482,10 +496,40 @@ final class App
             'status' => $existing['status'] ?? 'draft',
             'title' => trim($request->input('title')),
             'abstract' => trim($request->input('abstract')),
-            'blocks' => SummaryParser::cleanBlocks($request->records('blocks', ['type', 'text', 'definition'], SummaryParser::MAX_BLOCKS + 1)),
+            'blocks' => SummaryParser::cleanBlocks($request->records('blocks', ['type', 'text', 'definition', 'file_id'], SummaryParser::MAX_BLOCKS + 1)),
             'topic' => (int) $request->input('topic'),
             'unrecognized' => trim($request->input('unrecognized')),
         ];
+        // An image block may only point at a stored image; anything else shows as "file missing".
+        $images = $this->content->imageFileIds(array_column($state['blocks'], 'file_id'));
+        foreach ($state['blocks'] as &$block) {
+            if ($block['type'] === 'image' && !in_array($block['file_id'], $images, true)) {
+                $block['file_id'] = 0;
+            }
+        }
+        unset($block);
+
+        // A chosen image is added as a new block whichever button was pressed, so it is never silently dropped.
+        $upload = $request->file('file');
+        if ($upload !== null || $op === 'add:image') {
+            $error = null;
+            if ($upload === null) {
+                $error = 'בחרו תמונה ואז לחצו "+ תמונה".';
+            } elseif (count($state['blocks']) >= SummaryParser::MAX_BLOCKS) {
+                $error = 'אפשר עד ' . SummaryParser::MAX_BLOCKS . ' פריטים בסיכום.';
+            } elseif (!in_array(FileStore::sniff((string) @file_get_contents((string) $upload['tmp_name'], false, null, 0, 16)), ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
+                $error = 'בסיכום אפשר להוסיף רק תמונה (JPG, PNG, WEBP, GIF).';
+            } else {
+                $stored = $this->files->store($upload);
+                if (isset($stored['error'])) {
+                    $error = $stored['error'];
+                } else {
+                    $state['blocks'][] = ['type' => 'image', 'text' => '', 'definition' => '', 'file_id' => $stored['id']];
+                    return $this->summaryEditor($state, [], [], false, false, 'התמונה נוספה בסוף הסיכום. כתבו לה תיאור קצר.');
+                }
+            }
+            return $this->summaryEditor($state, [$error]);
+        }
 
         // Card operations: add, remove, move. They only change the form.
         if (preg_match('/^(add):(heading|paragraph|bullet|term)$|^(remove|up|down):(\d{1,3})$/', $op, $match)) {
@@ -545,7 +589,7 @@ final class App
      * @param list<string> $errors
      * @param list<string> $outside
      */
-    private function summaryEditor(array $state, array $errors = [], array $outside = [], bool $checked = false, bool $conflict = false): Response
+    private function summaryEditor(array $state, array $errors = [], array $outside = [], bool $checked = false, bool $conflict = false, string $notice = ''): Response
     {
         $unrecognized = $state['unrecognized'] === '' ? [] : explode("\n", (string) $state['unrecognized']);
         $problems = $checked ? SummaryParser::problems($state['title'], $state['blocks'], $unrecognized) : [];
@@ -557,7 +601,9 @@ final class App
             'problems' => $problems,
             'outside' => $outside,
             'conflict' => $conflict,
-            'correction' => $problems === [] ? '' : SummaryParser::correctionRequest($problems, $unrecognized),
+            'notice' => $notice,
+            'correction' => array_filter($problems, static fn (array $p): bool => !($p['local'] ?? false)) === []
+                ? '' : SummaryParser::correctionRequest($problems, $unrecognized),
         ]);
     }
 
@@ -661,6 +707,13 @@ final class App
     }
 
     /** @param array{path:string,mime:string,name:string,size:int} $file */
+    /** An image for the summary editor's preview, before the summary is saved or published. Teachers only. */
+    private function summaryImage(int $fileId): Response
+    {
+        $file = in_array($fileId, $this->content->imageFileIds([$fileId]), true) ? $this->files->find($fileId) : null;
+        return $file === null ? $this->notFound() : $this->sendFile($file, true);
+    }
+
     private function sendFile(array $file, bool $teacher): Response
     {
         $extension = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/webp' => 'webp', 'image/gif' => 'gif', 'application/pdf' => 'pdf'][$file['mime']];

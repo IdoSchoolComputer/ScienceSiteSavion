@@ -322,6 +322,63 @@ $check('deleted file is not served', $student("/file/$fileItem")->status === 404
 $check('file upload needs CSRF', $resource(['csrf' => 'bad', 'title' => 'x'], ['b.png', $png])->status === 403);
 $check('uploads folder is blocked in .htaccess', str_contains((string) file_get_contents(dirname(__DIR__) . '/public/.htaccess'), 'RewriteRule ^(app|config|uploads)(/|$) - [F,L]'));
 
+// --- Image blocks in summaries (added in the editor only)
+$filesCount = static fn (): int => (int) $db->value('SELECT COUNT(*) FROM files');
+$imgForm = ['csrf' => $token(), 'id' => '0', 'version' => '0', 'title' => 'סיכום עם תמונה', 'abstract' => '', 'topic' => (string) $topicId,
+    'unrecognized' => '', 'blocks' => [['type' => 'paragraph', 'text' => 'טקסט']]];
+$summaryPost = static function (array $fields, ?array $file = null, ?App $as = null) use ($app): \App\Http\Response {
+    $files = [];
+    if ($file !== null) {
+        $tmp = tempnam(sys_get_temp_dir(), 'img');
+        file_put_contents($tmp, $file[1]);
+        $files = ['file' => ['name' => $file[0], 'tmp_name' => $tmp, 'error' => UPLOAD_ERR_OK, 'size' => strlen($file[1])]];
+    }
+    return ($as ?? $app)->handle(new Request('POST', '/admin/summary', post: $fields, server: ['REMOTE_ADDR' => '10.0.0.1'], files: $files));
+};
+$check('the summary editor takes images', str_contains($summaryPost(['op' => 'check'] + $imgForm)->body, 'enctype="multipart/form-data"')
+    && str_contains($summaryPost(['op' => 'check'] + $imgForm)->body, 'value="add:image"'));
+$filesBefore = $filesCount();
+$check('adding an image without a file asks for one', str_contains($summaryPost(['op' => 'add:image'] + $imgForm)->body, 'בחרו תמונה'));
+$check('a PDF is refused as a summary image', str_contains($summaryPost(['op' => 'add:image'] + $imgForm, ['a.pdf', "%PDF-1.4\n%%EOF"])->body, 'רק תמונה') && $filesCount() === $filesBefore);
+$check('a PHP file named .png is refused as a summary image', str_contains($summaryPost(['op' => 'add:image'] + $imgForm, ['a.png', '<?php echo 1;'])->body, 'רק תמונה') && $filesCount() === $filesBefore);
+$check('adding an image needs CSRF', $summaryPost(['op' => 'add:image', 'csrf' => 'bad'] + $imgForm, ['a.png', $png])->status === 403 && $filesCount() === $filesBefore);
+$check('signed-out visitors cannot add an image', $summaryPost(['op' => 'add:image'] + $imgForm, ['a.png', $png], new App($config, $db, new ArraySession()))->status !== 200 && $filesCount() === $filesBefore);
+$withImage = $summaryPost(['op' => 'add:image'] + $imgForm, ['a.png', $png]);
+$imageFile = (int) $db->value('SELECT MAX(id) FROM files');
+$check('an image is stored and added as a card with a preview', $filesCount() === $filesBefore + 1 && substr_count($withImage->body, 'class="block-card') === 2
+    && str_contains($withImage->body, 'src="/admin/summary/image?file=' . $imageFile . '"') && str_contains($withImage->body, 'התמונה נוספה'));
+$imgForm['blocks'][] = ['type' => 'image', 'text' => '', 'file_id' => (string) $imageFile];
+$summariesBefore = $summaryCount();
+$noAlt = $summaryPost(['op' => 'publish'] + $imgForm);
+$check('an image without a description is not saved', $summaryCount() === $summariesBefore && str_contains($noAlt->body, 'בתמונה 1 חסר תיאור'));
+$check('image problems are not sent to Gemini', !str_contains($noAlt->body, 'id="correction"'));
+$pdfFile = (int) $db->value("SELECT MIN(id) FROM files WHERE mime = 'application/pdf'");
+$hostile = $imgForm; $hostile['blocks'][1] = ['type' => 'image', 'text' => 'תיאור', 'file_id' => (string) ($pdfFile ?: 999999)];
+$check('an image block cannot point at a PDF or a missing file', str_contains($summaryPost(['op' => 'publish'] + $hostile)->body, 'בתמונה 1 חסר קובץ') && $summaryCount() === $summariesBefore);
+$hostile['blocks'][1]['file_id'] = '999999';
+$check('an image block cannot point at a file that does not exist', str_contains($summaryPost(['op' => 'publish'] + $hostile)->body, 'בתמונה 1 חסר קובץ') && $summaryCount() === $summariesBefore);
+$picked = $summaryPost(['op' => 'publish'] + $imgForm, ['b.png', $png]);
+$check('a picked image is added even when another button is pressed', $summaryCount() === $summariesBefore && substr_count($picked->body, 'class="block-card') === 3);
+$imgForm['blocks'][1]['text'] = 'תרשים של תא עם <b>גרעין</b>';
+$summaryPost(['op' => 'publish'] + $imgForm);
+$imgSummary = (int) $db->value("SELECT MAX(id) FROM items WHERE type = 'summary'");
+$storedBlocks = json_decode((string) $db->value('SELECT data FROM items WHERE id = ?', [$imgSummary]), true)['blocks'];
+$check('a summary with an image is saved', $summaryCount() === $summariesBefore + 1 && $storedBlocks[1] === ['type' => 'image', 'text' => 'תרשים של תא עם <b>גרעין</b>', 'definition' => '', 'file_id' => $imageFile]);
+$imgPage = $get("/summary/$imgSummary")->body;
+$check('students see the image with its description, escaped', str_contains($imgPage, 'src="/summary/' . $imgSummary . '/image/' . $imageFile . '"')
+    && str_contains($imgPage, 'alt="תרשים של תא עם &lt;b&gt;גרעין&lt;/b&gt;"') && !str_contains($imgPage, '<b>גרעין'));
+$served = $get("/summary/$imgSummary/image/$imageFile");
+$check('the summary image is served with a policy that runs nothing', $served->status === 200 && ($served->headers['Content-Type'] ?? '') === 'image/png'
+    && str_contains($served->headers['Content-Security-Policy'] ?? '', 'sandbox'));
+$check('a summary does not serve files it does not use', $get("/summary/$imgSummary/image/" . ($pdfFile ?: 1))->status === 404 && $get("/summary/$summaryId/image/$imageFile")->status === 404);
+$check('the editor preview serves images to teachers only', $app->handle(new Request('GET', '/admin/summary/image', query: ['file' => (string) $imageFile], server: ['REMOTE_ADDR' => '10.0.0.1']))->status === 200
+    && $app->handle(new Request('GET', '/admin/summary/image', query: ['file' => (string) ($pdfFile ?: 999999)], server: ['REMOTE_ADDR' => '10.0.0.1']))->status === 404
+    && ((new App($config, $db, new ArraySession()))->handle(new Request('GET', '/admin/summary/image', query: ['file' => (string) $imageFile], server: ['REMOTE_ADDR' => '10.0.0.2']))->headers['Location'] ?? '') === '/admin/login');
+$post('/admin/item/hide', ['csrf' => $token(), 'id' => (string) $imgSummary]);
+$check('a hidden summary does not serve its image', $get("/summary/$imgSummary/image/$imageFile")->status === 404);
+$post('/admin/item/show', ['csrf' => $token(), 'id' => (string) $imgSummary]);
+$check('reopening a summary keeps its image card', str_contains($app->handle(new Request('GET', '/admin/summary', query: ['id' => (string) $imgSummary], server: ['REMOTE_ADDR' => '10.0.0.1']))->body, 'name="blocks[1][file_id]" value="' . $imageFile . '"'));
+
 // --- Search, recently added, grade page
 $search = static fn (string $q) => $app->handle(new Request('GET', '/search', query: ['q' => $q], server: ['REMOTE_ADDR' => '10.0.0.1']))->body;
 $searchItems = static fn (string $q): array => array_column((new \App\Content\Content($db))->search($q)['items'], 'id');
@@ -441,6 +498,16 @@ $check('backups keep topic colours and icons', str_contains($content, '"icon"') 
 $old = $backupData; foreach ($old['topics'] as &$t) { unset($t['icon'], $t['color']); } unset($t);
 $check('an older backup without colours gets them guessed', \App\Backup\Backup::validate($old)[1]['topics'][0]['icon'] !== '');
 $check('a newer backup version is refused', str_contains(\App\Backup\Backup::validate(['format' => 'savion-backup', 'version' => 99])[0][0], 'גרסה חדשה'));
+[, $valid] = \App\Backup\Backup::validate($backupData);
+$byId = static fn (array $items): array => array_column($items, null, 'id');
+$check('backups keep summary images', ($byId($valid['items'])[$imgSummary]['data']['blocks'][1]['file_id'] ?? null) === $imageFile);
+$tampered = $backupData;
+foreach ($tampered['items'] as &$row) {
+    if ((int) $row['id'] === $imgSummary) { $row['data']['blocks'][1]['file_id'] = 999999; }
+}
+unset($row);
+[$tamperErrors, $tamperedValid] = \App\Backup\Backup::validate($tampered);
+$check('a backup summary pointing at a missing image is refused', !isset($byId($tamperedValid['items'])[$imgSummary]) && $tamperErrors !== []);
 
 // --- Editing, ordering, hiding, recycle bin, grades and topics
 $deckId = (int) $db->value("SELECT MIN(id) FROM items WHERE type = 'deck' AND deleted_at IS NULL");

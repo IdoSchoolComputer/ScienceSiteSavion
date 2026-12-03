@@ -1,6 +1,7 @@
 <?php require __DIR__ . '/_nav.php' ?>
 <h1><?= e($title) ?></h1>
-<?php $types = ['heading' => 'חלק (כותרת)', 'paragraph' => 'פסקה', 'bullet' => 'נקודה', 'term' => 'מושג'] ?>
+<?php $types = ['heading' => 'חלק (כותרת)', 'paragraph' => 'פסקה', 'bullet' => 'נקודה', 'term' => 'מושג', 'image' => 'תמונה'] ?>
+<?php $imageUrl = static fn (int $file): string => '/admin/summary/image?file=' . $file ?>
 <?php $byBlock = [] ?>
 <?php foreach ($problems as $problem): ?><?php if (is_int($problem['block']) && $problem['block'] >= 0) { $byBlock[$problem['block']][] = $problem['text']; } ?><?php endforeach ?>
 
@@ -23,6 +24,8 @@
       <p class="hint">מדביקים את הבקשה באותה שיחה ב-Gemini, ואת התשובה החדשה מייבאים שוב מ"ייבוא חכם".</p>
     </details>
   <?php endif ?>
+<?php elseif ($notice !== ''): ?>
+  <p class="note" role="status"><?= e($notice) ?></p>
 <?php elseif ($state['blocks'] !== []): ?>
   <p class="note" role="status">הסיכום נקרא בלי בעיות. עברו עליו ובדקו שהכול נכון.</p>
 <?php endif ?>
@@ -36,7 +39,7 @@
 
 <p class="note"><?= icon('warning') ?> Gemini עלול לטעות. קראו את הסיכום ובדקו שהעובדות נכונות לפני שמפרסמים.</p>
 
-<form method="post" action="/admin/summary" class="card summary-editor" novalidate>
+<form method="post" action="/admin/summary" class="card summary-editor" enctype="multipart/form-data" novalidate>
   <?= $csrf ?>
   <button type="submit" name="op" value="check" class="default-submit" tabindex="-1" aria-hidden="true">בדיקה</button>
   <input type="hidden" name="id" value="<?= (int) $state['id'] ?>">
@@ -48,7 +51,7 @@
   <?php $topicId = (int) $state['topic']; require __DIR__ . '/_topic_select.php' ?>
 
   <h2>חלקי הסיכום</h2>
-  <?php if ($state['blocks'] === []): ?><p class="hint">עוד אין כאן תוכן. הוסיפו חלק, פסקה, נקודה או מושג בכפתורים שלמטה.</p><?php endif ?>
+  <?php if ($state['blocks'] === []): ?><p class="hint">עוד אין כאן תוכן. הוסיפו חלק, פסקה, נקודה, מושג או תמונה בכפתורים שלמטה.</p><?php endif ?>
   <?php $count = count($state['blocks']) ?>
   <?php foreach ($state['blocks'] as $index => $block): ?>
     <fieldset class="block-card block-<?= e($block['type']) ?><?= isset($byBlock[$index]) ? ' has-problem' : '' ?>" id="block-<?= $index ?>">
@@ -60,6 +63,11 @@
         <input id="b<?= $index ?>" name="blocks[<?= $index ?>][text]" type="text" value="<?= e($block['text']) ?>">
         <label for="d<?= $index ?>">ההסבר</label>
         <textarea id="d<?= $index ?>" name="blocks[<?= $index ?>][definition]" rows="2"><?= e($block['definition']) ?></textarea>
+      <?php elseif ($block['type'] === 'image'): ?>
+        <input type="hidden" name="blocks[<?= $index ?>][file_id]" value="<?= (int) $block['file_id'] ?>">
+        <?php if ($block['file_id'] > 0): ?><img class="block-thumb" src="<?= e($imageUrl((int) $block['file_id'])) ?>" alt=""><?php endif ?>
+        <label for="b<?= $index ?>">תיאור התמונה (מופיע מתחתיה, ונקרא לתלמידים שלא רואים אותה)</label>
+        <input id="b<?= $index ?>" name="blocks[<?= $index ?>][text]" type="text" maxlength="300" value="<?= e($block['text']) ?>">
       <?php elseif ($block['type'] === 'heading'): ?>
         <label for="b<?= $index ?>">כותרת החלק</label>
         <input id="b<?= $index ?>" name="blocks[<?= $index ?>][text]" type="text" value="<?= e($block['text']) ?>">
@@ -81,6 +89,11 @@
     <button type="submit" name="op" value="add:bullet" class="small secondary">+ נקודה</button>
     <button type="submit" name="op" value="add:term" class="small secondary">+ מושג</button>
   </p>
+  <div class="add-image">
+    <?php $fileLabel = 'הוספת תמונה (JPG, PNG, WEBP, GIF)'; $accept = '.jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif'; require __DIR__ . '/_file_input.php' ?>
+    <button type="submit" name="op" value="add:image" class="small secondary">+ תמונה</button>
+    <p class="hint">תמונה מהשיעור, איור או תרשים. היא נוספת בסוף הסיכום, ואפשר להזיז אותה עם החצים.</p>
+  </div>
 
   <?php if ($state['unrecognized'] !== ''): ?>
     <label for="unrecognized">טקסט שלא זוהה</label>

@@ -26,6 +26,10 @@ three in step, and keep the example inside the prompt parseable (a test checks i
 | `נקודה:` | a bullet; consecutive bullets form one list | |
 | `מושג:` | a term and its explanation, split on ` - ` (spaces around the dash) or `:` | a hyphen inside a word (`תת-אטומי`) does not split |
 
+Image blocks (`type: image`, `file_id`, the description in `text`) exist only in the editor: the format has no
+image label and Gemini is never asked for one. Their problems (no file, no description) are marked `local` and
+are left out of the correction request.
+
 ### What the reader tolerates
 
 - Text before `=== סיכום ===` or after `=== סוף ===`: kept aside and shown to the teacher as "outside the summary".
