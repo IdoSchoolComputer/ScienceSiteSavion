@@ -1,7 +1,6 @@
 <?php $active = 'bin'; require __DIR__ . '/_nav.php' ?>
 <h1>סל המחזור</h1>
 <p class="hint">מה שהוסר מהאתר נשמר כאן ואפשר להחזיר אותו בלחיצה. תלמידים לא רואים את מה שבסל.</p>
-<?php $types = ['deck' => '📑 מצגת', 'game' => '🎮 משחק', 'summary' => '📝 סיכום', 'link' => '🔗 קישור', 'file' => '📎 קובץ'] ?>
 <?php if ($bin['grades'] === [] && $bin['topics'] === [] && $bin['items'] === []): ?>
   <p class="empty">סל המחזור ריק.</p>
 <?php endif ?>
@@ -37,7 +36,7 @@
     <article class="card item-row">
       <div class="item-info">
         <strong><?= e($row['title']) ?></strong>
-        <small><?= e($types[$row['type']] ?? '') ?> · <?= e($row['grade_name']) ?> · <?= e($row['topic_name']) ?> · הוסר ב-<?= e(hebrew_date((string) $row['deleted_at'])) ?></small>
+        <small><?= icon(item_icon($row['type'])) ?><?= e(item_type($row['type'])) ?> · <?= e($row['grade_name']) ?> · <?= e($row['topic_name']) ?> · הוסר ב-<?= e(hebrew_date((string) $row['deleted_at'])) ?></small>
         <?php if ($row['parent_deleted']): ?><small class="warn">הנושא או הכיתה שלו נמצאים גם הם בסל. שחזרו גם אותם כדי שהפריט יופיע.</small><?php endif ?>
       </div>
       <?php $kind = 'item'; $id = (int) $row['id']; require __DIR__ . '/_action.php' ?>

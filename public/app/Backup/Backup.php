@@ -4,6 +4,7 @@ declare(strict_types=1);
 namespace App\Backup;
 
 use App\Db\Database;
+use App\Content\TopicStyle;
 use App\Files\FileStore;
 use App\Games\GameCheck;
 use App\Slides\SlidesLink;
@@ -37,7 +38,7 @@ final class Backup
             'version' => self::VERSION,
             'created_at' => date('Y-m-d H:i:s'),
             'grades' => $this->db->all('SELECT id, name, position, hidden, deleted_at FROM grades ORDER BY id'),
-            'topics' => $this->db->all('SELECT id, grade_id, name, description, position, hidden, deleted_at FROM topics ORDER BY id'),
+            'topics' => $this->db->all('SELECT id, grade_id, name, description, position, hidden, deleted_at, icon, color FROM topics ORDER BY id'),
             'items' => array_map(static function (array $row): array {
                 $row['data'] = json_decode((string) $row['data'], true) ?: new \stdClass();
                 return $row;
@@ -208,8 +209,8 @@ final class Backup
                     [$r['id'], $r['name'], $r['position'], $r['hidden'], $r['deleted_at']]);
             }
             foreach ($data['topics'] as $r) {
-                $this->db->run('INSERT INTO topics (id, grade_id, name, description, position, hidden, deleted_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-                    [$r['id'], $r['grade_id'], $r['name'], $r['description'], $r['position'], $r['hidden'], $r['deleted_at']]);
+                $this->db->run('INSERT INTO topics (id, grade_id, name, description, position, hidden, deleted_at, icon, color) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                    [$r['id'], $r['grade_id'], $r['name'], $r['description'], $r['position'], $r['hidden'], $r['deleted_at'], $r['icon'], $r['color']]);
             }
             foreach ($data['game_sources'] as $r) {
                 $this->db->run('INSERT INTO game_sources (id, html, size, sha256, created_at) VALUES (?, ?, ?, ?, NOW())',
@@ -285,6 +286,10 @@ final class Backup
                 continue;
             }
             $c['grade_id'] = self::int($r['grade_id']);
+            // Older backups have no colour or icon: guess from the name, as the migration did.
+            [$guessIcon, $guessColor] = TopicStyle::guess($c['name'], $c['id']);
+            $c['icon'] = is_string($r['icon'] ?? null) && isset(TopicStyle::ICONS[$r['icon']]) ? $r['icon'] : $guessIcon;
+            $c['color'] = is_string($r['color'] ?? null) && isset(TopicStyle::COLORS[$r['color']]) ? $r['color'] : $guessColor;
             $out['topics'][$c['id']] = $c;
         }
         foreach ($in['game_sources'] as $r) {

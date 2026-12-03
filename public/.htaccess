@@ -1,6 +1,12 @@
 Options -Indexes
 DirectoryIndex index.php
 
+# Our own Hebrew pages instead of the host's English ones. A blocked path (403 below) is handed to
+# index.php, which answers with the Hebrew "page not found"; the block itself still happens first.
+ErrorDocument 403 /index.php
+ErrorDocument 404 /index.php
+ErrorDocument 500 /error.html
+
 RewriteEngine On
 
 # HTTPS only (the extra conditions avoid redirect loops behind the host's proxy).

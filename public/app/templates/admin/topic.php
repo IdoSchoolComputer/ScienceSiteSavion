@@ -11,5 +11,7 @@
   </select>
   <label for="name">שם הנושא</label>
   <input id="name" name="name" type="text" maxlength="150" value="<?= e($name) ?>">
+  <?php $styleIcon = $icon; $styleColor = $color; $styleAuto = true; require __DIR__ . '/_topic_style.php' ?>
+  <p class="hint">אפשר לשנות את הצבע והסמל בכל רגע ב"כיתות ונושאים".</p>
   <button type="submit">הוספת הנושא</button>
 </form>

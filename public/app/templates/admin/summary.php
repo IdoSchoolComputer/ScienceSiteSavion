@@ -34,7 +34,7 @@
   </details>
 <?php endif ?>
 
-<p class="note">⚠️ Gemini עלול לטעות. קראו את הסיכום ובדקו שהעובדות נכונות לפני שמפרסמים.</p>
+<p class="note"><?= icon('warning') ?> Gemini עלול לטעות. קראו את הסיכום ובדקו שהעובדות נכונות לפני שמפרסמים.</p>
 
 <form method="post" action="/admin/summary" class="card summary-editor" novalidate>
   <?= $csrf ?>
@@ -90,7 +90,7 @@
 
   <h2>כך התלמידים יראו את הסיכום</h2>
   <div class="summary preview">
-    <h1 class="page-title">📝 <?= text_with_ltr($state['title'] !== '' ? $state['title'] : 'בלי כותרת') ?></h1>
+    <h1 class="page-title"><?= text_with_ltr($state['title'] !== '' ? $state['title'] : 'בלי כותרת') ?></h1>
     <?php $summary = $state; require dirname(__DIR__) . '/_summary_body.php' ?>
   </div>
 

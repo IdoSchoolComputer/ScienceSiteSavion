@@ -399,6 +399,9 @@ $check('a non-image file in the backup is refused', ($json($app->handle(new Requ
     server: ['REMOTE_ADDR' => '10.0.0.1'], files: ['file' => ['name' => 'x', 'tmp_name' => (static function () { $t = tempnam(sys_get_temp_dir(), 'rs'); file_put_contents($t, '<?php'); return $t; })(), 'error' => UPLOAD_ERR_OK, 'size' => 5]])))['error'] ?? '') !== '');
 $post('/admin/restore/cancel', ['csrf' => $token(), 'job' => $job]);
 $check('cancel removes the staged files', !is_dir($uploadsDir . '/restore/' . $job));
+$check('backups keep topic colours and icons', str_contains($content, '"icon"') && isset($backupData['topics'][0]['color']));
+$old = $backupData; foreach ($old['topics'] as &$t) { unset($t['icon'], $t['color']); } unset($t);
+$check('an older backup without colours gets them guessed', \App\Backup\Backup::validate($old)[1]['topics'][0]['icon'] !== '');
 $check('a newer backup version is refused', str_contains(\App\Backup\Backup::validate(['format' => 'savion-backup', 'version' => 99])[0][0], 'גרסה חדשה'));
 
 // --- Editing, ordering, hiding, recycle bin, grades and topics
@@ -483,6 +486,67 @@ foreach (['/admin', '/admin/structure', '/admin/bin', '/admin/guide', '/admin/pa
 }
 $check('no English words in visible text of admin and student pages' . ($englishWords === [] ? '' : ' (' . implode(', ', array_keys($englishWords)) . ')'), $englishWords === []);
 
+// --- Sample game and summary
+$samplesNow = static fn (): array => array_map('intval', array_column($db->all(
+    "SELECT id FROM items WHERE title LIKE 'דוגמה:%' AND deleted_at IS NULL ORDER BY id"
+), 'id'));
+$check('samples need CSRF', $post('/admin/samples/add', ['csrf' => 'bad'])->status === 403 && $samplesNow() === []);
+$post('/admin/samples/add', ['csrf' => $token()]);
+$sampleIds = $samplesNow();
+$check('one sample game and one sample summary are added', count($sampleIds) === 2
+    && $db->all('SELECT type FROM items WHERE id IN (' . implode(',', $sampleIds) . ') ORDER BY id') === [['type' => 'game'], ['type' => 'summary']]);
+$check('samples are drafts students cannot see', (int) $db->value("SELECT COUNT(*) FROM items WHERE id IN (" . implode(',', $sampleIds) . ") AND status = 'draft'") === 2
+    && !str_contains($get('/')->body, 'דוגמה:'));
+$check('the sample game passes the upload checks', \App\Games\GameCheck::analyze((string) $db->value(
+    'SELECT html FROM game_sources ORDER BY id DESC LIMIT 1'))['errors'] === []);
+$post('/admin/samples/add', ['csrf' => $token()]);
+$check('samples are not added twice', count($samplesNow()) === 2);
+$db->run("UPDATE items SET title = 'שם אחר' WHERE id = ?", [$sampleIds[1]]);
+$check('admin shows the remove button while samples exist', str_contains($get('/admin')->body, '/admin/samples/remove'));
+$post('/admin/samples/remove', ['csrf' => $token()]);
+$check('one click moves every sample to the bin, even a renamed one',
+    (int) $db->value('SELECT COUNT(*) FROM items WHERE id IN (' . implode(',', $sampleIds) . ') AND deleted_at IS NULL') === 0);
+$check('samples can be added again after removal', str_contains($get('/admin')->body, '/admin/samples/add'));
+
+$serverCheck = $get('/admin/check');
+$check('server check page opens for teachers', $serverCheck->status === 200 && str_contains($serverCheck->body, 'גרסת PHP') && str_contains($serverCheck->body, 'InnoDB'));
+$check('server check shows no config values', !str_contains($serverCheck->body, 'test-setup-key') && !str_contains($serverCheck->body, (string) $config->uploadsDir()));
+// --- Design B2: topic colours and icons, featured game, no emoji
+$cellTopic = $db->one("SELECT id, icon, color FROM topics WHERE name = 'התא'");
+$check('migration gives existing topics a fitting icon and colour', $cellTopic !== null && $cellTopic['icon'] === 'cell' && $cellTopic['color'] === 'mint');
+$check('every topic has a known icon and colour', (int) $db->value("SELECT COUNT(*) FROM topics WHERE icon NOT IN ('" . implode("','", array_keys(\App\Content\TopicStyle::ICONS)) . "') OR color NOT IN ('" . implode("','", array_keys(\App\Content\TopicStyle::COLORS)) . "')") === 0);
+$gradeForStyle = (string) $db->value('SELECT MIN(id) FROM grades WHERE deleted_at IS NULL');
+$post('/admin/topic', ['csrf' => $token(), 'grade' => $gradeForStyle, 'name' => 'כוכבים וחלל', 'icon' => 'auto', 'color' => 'auto']);
+$check('a new topic gets a guess from its name', $db->one("SELECT icon FROM topics WHERE name = 'כוכבים וחלל'")['icon'] === 'planet');
+$post('/admin/topic', ['csrf' => $token(), 'grade' => $gradeForStyle, 'name' => 'נושא בצבע שנבחר', 'icon' => 'magnet', 'color' => 'peach']);
+$chosen = $db->one("SELECT id, icon, color FROM topics WHERE name = 'נושא בצבע שנבחר'");
+$check('a chosen colour and icon are saved', $chosen['icon'] === 'magnet' && $chosen['color'] === 'peach');
+$post('/admin/topic/edit', ['csrf' => $token(), 'id' => (string) $chosen['id'], 'grade' => $gradeForStyle, 'name' => 'נושא בצבע שנבחר']);
+$check('renaming without the pickers keeps the colour and icon', $db->one('SELECT icon, color FROM topics WHERE id = ?', [$chosen['id']]) === ['icon' => 'magnet', 'color' => 'peach']);
+$post('/admin/topic/edit', ['csrf' => $token(), 'id' => (string) $chosen['id'], 'grade' => $gradeForStyle, 'name' => 'נושא בצבע שנבחר', 'icon' => '"><script>', 'color' => 'red; x']);
+$styled = $db->one('SELECT icon, color FROM topics WHERE id = ?', [$chosen['id']]);
+$check('unknown icon and colour values fall back to safe defaults', $styled['icon'] === 'flask' && $styled['color'] === 'sky');
+$check('topic style edit needs CSRF', $post('/admin/topic/edit', ['csrf' => 'bad', 'id' => (string) $chosen['id'], 'grade' => $gradeForStyle, 'name' => 'x', 'icon' => 'dna', 'color' => 'pink'])->status === 403
+    && $db->value('SELECT icon FROM topics WHERE id = ?', [$chosen['id']]) === 'flask');
+$check('topic sticker uses its colour class and icon', str_contains($get('/')->body, 'class="sticker c-mint" href="/topic/' . $cellTopic['id'] . '"'));
+$publishedGame = $db->one("SELECT i.id, i.topic_id FROM items i JOIN topics t ON t.id = i.topic_id JOIN grades g ON g.id = t.grade_id
+    WHERE i.type = 'game' AND i.status = 'published' AND i.hidden = 0 AND i.deleted_at IS NULL AND t.hidden = 0 AND t.deleted_at IS NULL AND g.hidden = 0 AND g.deleted_at IS NULL
+    ORDER BY i.published_at DESC, i.id DESC LIMIT 1");
+$homeBody = $get('/')->body;
+$check('home shows the newest game as the "new" photo, or the logo when there is none', $publishedGame !== null
+    ? str_contains($homeBody, 'class="photo') && str_contains($homeBody, '#game-' . $publishedGame['id'] . '"')
+    : str_contains($homeBody, 'class="hero-logo"'));
+$emoji = '/[\x{1F300}-\x{1FAFF}\x{2600}-\x{26FF}\x{2700}-\x{27BF}]/u';
+$emojiPages = [];
+foreach (['/', "/topic/$topicId", '/grade/' . $gradeForStyle, '/search?q=', '/admin', '/admin/structure', '/admin/bin', '/admin/topic', '/admin/summary', '/admin/game', '/admin/link'] as $path) {
+    $body = str_starts_with($path, '/search') ? $search('') : $get($path)->body;
+    if (preg_match($emoji, (string) preg_replace('#<(script|textarea)\b.*?</\1>#s', '', $body))) {
+        $emojiPages[] = $path;
+    }
+}
+$check('no emoji left in student or admin pages' . ($emojiPages === [] ? '' : ' (' . implode(', ', $emojiPages) . ')'), $emojiPages === []);
+$check('icons are inline SVG, hidden from screen readers', str_contains($get('/')->body, '<svg class="ic"') && str_contains($get('/')->body, 'aria-hidden="true"'));
+
 $session->data['auth']['seen'] = time() - 9 * 3600;
 $check('idle session expires', ($get('/admin')->headers['Location'] ?? '') === '/admin/login');
 $before = (int) $db->value('SELECT COUNT(*) FROM grades WHERE deleted_at IS NULL');
@@ -491,6 +555,8 @@ $post('/admin/item/hide', ['csrf' => $token(), 'id' => (string) $deckId]);
 $check('signed-out teachers cannot change grades or items', (int) $db->value('SELECT COUNT(*) FROM grades WHERE deleted_at IS NULL') === $before
     && (int) $deckRow()['hidden'] === 0);
 $check('signed-out teachers cannot open the bin', ($get('/admin/bin')->headers['Location'] ?? '') === '/admin/login');
+$check('signed-out teachers cannot add samples', in_array($post('/admin/samples/add', ['csrf' => $token()])->status, [303, 403], true) && (int) $db->value("SELECT COUNT(*) FROM items WHERE title LIKE 'דוגמה:%' AND deleted_at IS NULL") === 0);
+$check('signed-out visitors cannot open the server check', ($get('/admin/check')->headers['Location'] ?? '') === '/admin/login');
 $jobsBefore = (int) $db->value('SELECT COUNT(*) FROM restore_jobs');
 $check('signed-out visitors cannot download a backup', ($get('/admin/backup/content')->headers['Location'] ?? '') === '/admin/login'
     && in_array($post('/admin/restore/start', ['csrf' => $token()])->status, [303, 403], true)
@@ -504,6 +570,45 @@ $post('/admin/login', ['csrf' => $token(), 'password' => $password], '10.0.0.9')
 $check('repeated failures lock that address briefly', $session->get('auth') === null);
 $longest = (int) $db->value('SELECT MAX(locked_until) FROM login_attempts') - time();
 $check('lock is at most five minutes', $longest > 0 && $longest <= 300);
+
+// A browser that signed in before is counted on its own, so a shared school address cannot lock it out.
+$login = static function (string $pw, string $ip, array $cookies = []) use ($app, $token) {
+    return $app->handle(new Request('POST', '/admin/login', post: ['csrf' => $token(), 'password' => $pw], cookies: $cookies, server: ['REMOTE_ADDR' => $ip]));
+};
+$db->run('DELETE FROM login_attempts');
+$first = $login($password, '10.0.0.20');
+$issued = array_values(array_filter($first->cookies, static fn (array $c): bool => $c['name'] === 'savion-device'));
+$check('signing in marks the browser as known', count($issued) === 1 && $issued[0]['options']['httponly'] === true
+    && $issued[0]['options']['path'] === '/admin' && preg_match('/^[0-9a-f]{32}\.[0-9a-f]{64}$/', $issued[0]['value']) === 1);
+$known = ['savion-device' => $issued[0]['value']];
+$check('a known browser is not marked again', $login($password, '10.0.0.20', $known)->cookies === []);
+$get('/admin/login');
+for ($i = 0; $i < 8; $i++) {
+    $login('wrong', '10.0.0.20');
+}
+$session->data = [];
+$get('/admin/login');
+$check('unknown browsers on that address are locked', ($login($password, '10.0.0.20')->headers['Location'] ?? '') !== '/admin' && $session->get('auth') === null);
+$session->data = [];
+$get('/admin/login');
+$check('a known browser on the locked address still signs in', ($login($password, '10.0.0.20', $known)->headers['Location'] ?? '') === '/admin' && $session->get('auth') !== null);
+$session->data = [];
+$get('/admin/login');
+$forged = ['savion-device' => substr($issued[0]['value'], 0, -1) . (str_ends_with($issued[0]['value'], '0') ? '1' : '0')];
+$login($password, '10.0.0.20', $forged);
+$check('a forged device token counts as unknown', $session->get('auth') === null);
+$db->run('DELETE FROM login_attempts');
+for ($i = 0; $i < \App\Auth\Auth::GLOBAL_FREE_ATTEMPTS; $i++) {
+    $login('wrong', '10.2.' . intdiv($i, 4) . '.' . $i);
+}
+$session->data = [];
+$get('/admin/login');
+$login($password, '10.3.0.1');
+$check('guessing from many addresses makes unknown browsers wait', $session->get('auth') === null);
+$session->data = [];
+$get('/admin/login');
+$check('known browsers are not held by the global limit', ($login($password, '10.3.0.1', $known)->headers['Location'] ?? '') === '/admin');
+$db->run('DELETE FROM login_attempts');
 
 $httpsOnly = new App(new Config([]), $db, new ArraySession());
 $check('admin refuses plain HTTP in production', $httpsOnly->handle(new Request('GET', '/admin'))->status === 403);
