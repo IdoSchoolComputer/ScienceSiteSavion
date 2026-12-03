@@ -59,4 +59,20 @@
   document.addEventListener('fullscreenchange', function () {
     frames.forEach(function (frame) { tell(frame, document.fullscreenElement === frame); });
   });
+
+  // Keyboard users need to see which game or deck has focus. Browsers apply no :focus style to an iframe while
+  // focus is inside it, so mark its box when the page hands focus to a frame, and clear it when focus returns.
+  function clearFrameFocus() {
+    Array.prototype.forEach.call(document.querySelectorAll('.frame-focus'), function (el) { el.classList.remove('frame-focus'); });
+  }
+  window.addEventListener('blur', function () {
+    setTimeout(function () {
+      clearFrameFocus();
+      var active = document.activeElement;
+      var box = active && active.tagName === 'IFRAME' && active.closest('.game-frame, .deck-card');
+      if (box) { box.classList.add('frame-focus'); }
+    }, 0);
+  });
+  window.addEventListener('focus', clearFrameFocus);
+  document.addEventListener('focusin', clearFrameFocus);
 })();
