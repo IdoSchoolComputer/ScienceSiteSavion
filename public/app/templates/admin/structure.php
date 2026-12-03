@@ -8,7 +8,7 @@
   <section class="card admin-grade">
     <?php $kind = 'grade'; $id = (int) $grade['id'] ?>
     <form method="post" action="/admin/grade" class="rename">
-      <?= $csrf ?><input type="hidden" name="id" value="<?= $id ?>">
+      <?= $csrf ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="version" value="<?= (int) $grade['version'] ?>">
       <label for="grade-<?= $id ?>">שם הכיתה<?= $grade['hidden'] ? ' <span class="tag">מוסתרת</span>' : '' ?></label>
       <span class="rename-row"><input id="grade-<?= $id ?>" name="name" type="text" maxlength="100" value="<?= e($grade['name']) ?>"><button type="submit" class="small">שמירת השם</button></span>
     </form>
@@ -31,7 +31,7 @@
       <?php $kind = 'topic'; $id = (int) $topic['id'] ?>
       <div class="admin-topic c-<?= e(\App\Content\TopicStyle::color((string) $topic['color'])) ?>">
         <form method="post" action="/admin/topic/edit" class="rename">
-          <?= $csrf ?><input type="hidden" name="id" value="<?= $id ?>">
+          <?= $csrf ?><input type="hidden" name="id" value="<?= $id ?>"><input type="hidden" name="version" value="<?= (int) $topic['version'] ?>">
           <label for="topic-<?= $id ?>">שם הנושא<?= $topic['hidden'] ? ' <span class="tag">מוסתר</span>' : '' ?></label>
           <input id="topic-<?= $id ?>" name="name" type="text" maxlength="150" value="<?= e($topic['name']) ?>">
           <details class="style-details">

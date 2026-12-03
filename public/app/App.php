@@ -786,10 +786,26 @@ final class App
             $this->content->addGrade($name);
             $this->session->set('flash', ['הכיתה נוספה. עכשיו אפשר להוסיף לה נושאים.']);
         } elseif ($this->content->gradeExists($id)) {
-            $this->content->renameGrade($id, $name);
+            if (!$this->content->renameGrade($id, $name, self::expectedVersion($request))) {
+                return $this->structurePage([self::renameConflict('הכיתה', (string) $this->content->gradeName($id), $name)]);
+            }
             $this->session->set('flash', ['השם נשמר.']);
         }
         return Response::redirect('/admin/structure');
+    }
+
+    /** The version a structure form was drawn from, or null when the form sent none. */
+    private static function expectedVersion(Request $request): ?int
+    {
+        $version = $request->input('version');
+        return ctype_digit($version) ? (int) $version : null;
+    }
+
+    /** Everyone shares one login, so two teachers can rename the same grade or topic at once. */
+    private static function renameConflict(string $kind, string $saved, string $mine): string
+    {
+        return "מורה אחר שינה את $kind בזמן שעבדתם, והשינוי שלכם (\"$mine\") עוד לא נשמר. מה ששמור עכשיו: \"$saved\". "
+            . 'הדף מציג עכשיו את הגרסה השמורה. כדי לשמור את השינוי שלכם בכל זאת, כתבו אותו שוב ולחצו על כפתור השמירה.';
     }
 
     /** Renames a topic or moves it to another grade. */
@@ -804,7 +820,9 @@ final class App
         if (!$this->content->topicExists($id) || !$this->content->gradeExists($gradeId)) {
             return $this->structurePage(['הנושא או הכיתה לא נמצאו. ייתכן שמורה אחר שינה אותם; רעננו את הדף.']);
         }
-        $this->content->updateTopic($id, $gradeId, $name);
+        if (!$this->content->updateTopic($id, $gradeId, $name, self::expectedVersion($request))) {
+            return $this->structurePage([self::renameConflict('הנושא', (string) $this->content->topicName($id), $name)]);
+        }
         // A form without the pickers (or with nothing chosen) keeps the topic's current colour and icon.
         if ($request->input('icon') !== '' || $request->input('color') !== '') {
             $current = $this->content->topicStyle($id);

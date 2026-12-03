@@ -9,7 +9,7 @@ Last reconciled: 2026-12-03.
 - **Live** at https://sciencesavion.infy.click (InfinityFree free plan). The last run of the GitHub Actions FTPS
   deploy workflow was on 2026-12-02 (commit `bb5b3f8`). Built on `main` since and **not deployed yet**: design B2,
   the accessibility fixes, and games that load on "התחלת המשחק".
-- **Tests:** 242 PHP checks (`tests/run.php`), 9 ZIP tests and 44 contrast checks (`tests/js/*.test.mjs`). All run
+- **Tests:** 248 PHP checks (`tests/run.php`), 9 ZIP tests and 44 contrast checks (`tests/js/*.test.mjs`). All run
   in `test.yml`.
 - **Design:** the owner chose **B2, "אלבום מדבקות" (sticker album)** on 2026-12-03. Built on `main`, not yet
   deployed (see "Design rework" below).
@@ -31,8 +31,8 @@ Last reconciled: 2026-12-03.
 5. (Done 2026-12-02: sample game and summary; server check page; known-browser login counter and global limit;
    Hebrew `ErrorDocument` pages; no browser-default validation message can appear.)
 6. **Agent:** deck title auto-fill (server reads the Google page title; empty on failure) and the deck viewer page.
-7. **Agent:** drag reorder, image blocks in summaries, conflict detection for grade and topic renames. (Done
-   2026-12-03: replacing a game's file in place.)
+7. **Agent:** drag reorder, image blocks in summaries. (Done 2026-12-03: replacing a game's file in place;
+   conflict detection for grade and topic renames.)
 8. (Done 2026-12-03: accessibility pass with `tools/a11y-check.js`, see "Design rework".) **Agent:** a pass over every
    error state for English and RTL, timed phone-size deck add, daily-hit estimate per page view.
 9. **Decision pending:** HSTS. Check that the free certificate renews on its own first; an expired certificate
@@ -84,7 +84,9 @@ logo-based palette. Change password (needs the current one, min 8 characters, en
 ### Content and admin
 - Admin deck form (any Slides link form, preview, draft or publish; PowerPoint-in-Drive links get the "save as
   Google Slides" advice), topic form, content list grouped by grade and topic (edit, hide/show, duplicate, up/down,
-  preview, publish, bin), grades and topics manager, recycle bin, edit-conflict screen (items only). The last grade
+  preview, publish, bin), grades and topics manager, recycle bin, edit-conflict screen for items, and (2026-12-03,
+  on `main`, not deployed) for grade and topic renames: each form carries the version it was drawn from; a stale
+  save changes nothing (name, grade, colour) and the page shows both names and the saved version. The last grade
   and topic used are remembered.
 - Students: home (grades, topics, search, "נוספו לאחרונה"), grade pages, topic pages with decks, summaries, games,
   links and files; search over titles, topics, grades and summary text.
