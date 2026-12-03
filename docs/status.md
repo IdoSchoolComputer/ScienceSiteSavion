@@ -36,7 +36,6 @@ Last reconciled: 2026-12-02.
    replacing a game's file in place.
 8. (Done 2026-12-03: accessibility pass with `tools/a11y-check.js`, see "Design rework".) **Agent:** a pass over every
    error state for English and RTL, timed phone-size deck add, daily-hit estimate per page view.
-   and error state for English and RTL, timed phone-size deck add, daily-hit estimate per page view.
 9. **Decision pending:** HSTS. Check that the free certificate renews on its own first; an expired certificate
     under HSTS locks visitors out. If enabled: short max-age, no preload, renewal note in the README.
 
