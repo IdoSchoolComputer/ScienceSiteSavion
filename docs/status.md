@@ -10,10 +10,13 @@ Last reconciled: 2026-12-03.
   workflow on 2026-12-03 from commit `f030dfa` (run succeeded in about 1.5 minutes): design B2, the accessibility
   fixes, games on "התחלת המשחק", game file replacement, rename conflicts and summary images are live. Not yet
   looked at by the owner on the live site.
-- **Tests:** 269 PHP checks (`tests/run.php`), 9 ZIP tests and 44 contrast checks (`tests/js/*.test.mjs`). All run
+- **Tests:** 270 PHP checks (`tests/run.php`), 9 ZIP tests and 44 contrast checks (`tests/js/*.test.mjs`). All run
   in `test.yml`.
 - **Design:** the owner chose **B2, "אלבום מדבקות" (sticker album)** on 2026-12-03. Built and deployed (see
   "Design rework" below).
+- **Credits and licence (2026-12-03, owner's request):** footer on every page "נבנה על ידי אלון גנשפט ועידו
+  פלנר · © כל הזכויות שמורות"; `LICENSE` changed from Apache 2.0 to all rights reserved (fonts, logo and teacher
+  content excluded; versions up to `07038ea` stay under Apache 2.0). Not deployed yet.
 - **Brief changes in force:** no quiz engine; games are uploaded HTML files; Gemini import is for summaries only
   (`docs/brief.md`, last section).
 

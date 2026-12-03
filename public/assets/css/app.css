@@ -330,6 +330,8 @@ textarea.prompt { font-size: .95rem; background: var(--paper); }
   *, *::before, *::after { transition: none !important; }
   .topics > li .sticker, .photo, .hero .mark, .tape-label, .grade > h2, .recent > h2, .section-title, .brand img, .stamp, .form-logo, .hero-logo { transform: none !important; }
 }
+.credits { padding: 1.5rem 16px 2rem; text-align: center; color: var(--muted); font-size: .95rem; }
+.credits p { margin: 0; }
 @media print { .top, .crumbs, .btn, .search { display: none; } body { background: #fff; } }
 .message-card { max-width: 36rem; margin: 2rem auto; }
 .style-details { margin-top: .6rem; } .style-details summary { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; padding: .3rem 0; }
