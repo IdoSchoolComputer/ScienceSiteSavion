@@ -356,21 +356,38 @@ final class App
                     $data = ['url' => $url];
                 }
             }
+            $newHtml = null;
             if ($item['type'] === 'game') {
                 if (!preg_match('/^[a-z0-9_-]{0,40}$/', $form['group'])) {
                     $errors[] = 'שם קבוצת ההתקדמות: אותיות אנגליות קטנות, ספרות, מקף או קו תחתון בלבד.';
                 }
                 $data = ['group' => $form['group']];
+                // An optional new file replaces the game in place: same place, title and progress group.
+                $file = $request->file('file');
+                if ($file !== null) {
+                    if (($file['error'] ?? 0) !== UPLOAD_ERR_OK || (int) ($file['size'] ?? 0) > GameCheck::MAX_BYTES) {
+                        $errors[] = 'הקובץ לא עלה, או שהוא גדול מ-1MB.';
+                    } else {
+                        $newHtml = (string) file_get_contents((string) $file['tmp_name']);
+                        $errors = array_merge($errors, GameCheck::analyze($newHtml)['errors']);
+                    }
+                }
             }
             if ($errors === []) {
                 $saved = $this->content->updateItem($id, $form['version'], [
                     'title' => $form['title'],
                     'topic_id' => $form['topic'],
                     'data' => $data,
+                    'game_html' => $newHtml,
                 ]);
                 if ($saved) {
                     $this->session->set('last_topic', $form['topic']);
-                    $this->session->set('flash', ['השינויים נשמרו.']);
+                    $this->session->set('flash', $newHtml === null ? ['השינויים נשמרו.'] : array_merge(
+                        [$item['status'] === 'published' && !$item['hidden']
+                            ? 'קובץ המשחק הוחלף, והתלמידים כבר רואים את הגרסה החדשה. פתחו "תצוגה מקדימה" וודאו שהיא עובדת.'
+                            : 'קובץ המשחק הוחלף. פתחו "תצוגה מקדימה", ודאו שהוא עובד, ואז לחצו "פרסום".'],
+                        GameCheck::analyze($newHtml)['warnings']
+                    ));
                     return Response::redirect('/admin#item-' . $id);
                 }
                 // Another teacher saved first: show both versions and let this teacher decide.
@@ -385,6 +402,7 @@ final class App
             'grades' => $this->content->adminTree(),
             'errors' => $errors,
             'conflict' => $conflict,
+            'fileLost' => $conflict && ($newHtml ?? null) !== null,
             'saved' => $conflict ? $this->content->adminItem($id) : null,
         ]);
     }
