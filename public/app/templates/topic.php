@@ -92,4 +92,4 @@
     </ul>
   </section>
 <?php endif ?>
-<?php if ($games !== []): ?><script src="<?= e(asset('js/topic.js')) ?>" defer></script><?php endif ?>
+<?php if ($games !== [] || $decks !== []): ?><script src="<?= e(asset('js/topic.js')) ?>" defer></script><?php endif ?>

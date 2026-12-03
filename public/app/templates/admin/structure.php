@@ -24,7 +24,7 @@
       </details>
     </div>
 
-    <h3>נושאים</h3>
+    <h2 class="admin-sub">נושאים ב<?= e($grade['name']) ?></h2>
     <?php if ($grade['topics'] === []): ?><p class="hint">אין עדיין נושאים בכיתה הזו.</p><?php endif ?>
     <?php $topicCount = count($grade['topics']) ?>
     <?php foreach ($grade['topics'] as $tIndex => $topic): ?>

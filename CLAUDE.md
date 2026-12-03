@@ -34,7 +34,8 @@ Where files disagree: the brief's last section, then `docs/plan.md`, then the re
 ```sh
 tools/dev.sh                 # local site + database (Windows: tools\dev.ps1), http://127.0.0.1:8080
 tools/dev.sh --test          # PHP tests (Windows: tools\dev.ps1 -Test)
-node --test 'tests/js/*.test.mjs'   # ZIP tests
+node --test 'tests/js/*.test.mjs'   # ZIP and colour-contrast tests
+SAVION_ADMIN_PASSWORD=... node tools/a11y-check.js   # accessibility check of a running local site
 php tests/run.php            # needs SAVION_TEST_DB_* variables; the database name must end in _test (it is wiped)
 ```
 

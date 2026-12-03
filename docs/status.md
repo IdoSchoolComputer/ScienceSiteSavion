@@ -34,7 +34,8 @@ Last reconciled: 2026-12-02.
 6. **Agent:** deck title auto-fill (server reads the Google page title; empty on failure) and the deck viewer page.
 7. **Agent:** drag reorder, image blocks in summaries, conflict detection for grade and topic renames,
    replacing a game's file in place.
-8. **Agent:** accessibility pass (keyboard, focus, contrast, 200% text, reduced motion), a pass over every screen
+8. (Done 2026-12-03: accessibility pass with `tools/a11y-check.js`, see "Design rework".) **Agent:** a pass over every
+   error state for English and RTL, timed phone-size deck add, daily-hit estimate per page view.
    and error state for English and RTL, timed phone-size deck add, daily-hit estimate per page view.
 9. **Decision pending:** HSTS. Check that the free certificate renews on its own first; an expired certificate
     under HSTS locks visitors out. If enabled: short max-age, no preload, renewal note in the README.
@@ -170,7 +171,14 @@ deployed):
   `app.css`). Checked in Chromium at 1280 and 390 px: home, topic, grade, search, summary, not-found, admin start,
   topics manager, new topic, summary import; no horizontal scroll, fonts load, no script errors. Reduced motion
   removes tilts and transitions.
-- **Not verified:** iPhone and Windows rendering, the projector, screen readers beyond the markup. The 2x2 deck grid on the home page was
+- **Accessibility pass (2026-12-03):** `tools/a11y-check.js` (Playwright, local site) checks 19 student and admin
+  pages at 1280 and 390 px: alt text, names for links and buttons, labels for fields, 24 px targets, one h1 and no
+  skipped heading levels, landmarks, lang/dir, no tilt with reduced motion, no sideways scroll at 200% text, and a
+  visible focus ring on everything Tab reaches. Fixed: sideways scroll at 200% (skip link, long topic titles, phone
+  grade menu, server-check table now scrolls in its own box); a skipped heading level in "כיתות ונושאים"; no focus
+  ring on game and deck frames (browsers style no iframe while focus is inside it, so `topic.js` marks the frame's
+  box). All 19 pages pass. axe-core could not be used: the CDNs are blocked here and installing was not approved.
+- **Not verified:** iPhone and Windows rendering, the projector, real screen readers (VoiceOver, NVDA). The 2x2 deck grid on the home page was
 written then dropped by the owner; it is in `git stash`, not in the repo.
 
 ## Extra ideas (not being built)

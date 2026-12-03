@@ -25,15 +25,17 @@
 html { scroll-behavior: smooth; scroll-padding-top: 1rem; -webkit-text-size-adjust: 100%; }
 body { margin: 0; font-family: var(--text); font-size: 1.125rem; line-height: 1.65; color: var(--ink);
   background: var(--paper) radial-gradient(var(--dot) 1.3px, transparent 1.6px) 0 0 / 22px 22px; }
-h1, h2, h3, h4 { font-family: var(--display); font-weight: 400; line-height: 1.2; text-wrap: balance; }
+h1, h2, h3, h4 { font-family: var(--display); font-weight: 400; line-height: 1.2; text-wrap: balance; overflow-wrap: break-word; }
+iframe:focus, iframe:focus-visible { outline: 3px solid var(--pen); outline-offset: 3px; }
 a { color: var(--pen); }
 img { max-width: 100%; }
 :focus-visible { outline: 3px solid var(--pen); outline-offset: 2px; }
 .ic { width: 1.25em; height: 1.25em; flex: none; vertical-align: -.25em; }
-.skip { position: absolute; inset-inline-start: -999rem; }
-.skip:focus { inset-inline-start: 1rem; top: 1rem; background: var(--card); padding: .5rem 1rem; z-index: 70; border: 2px solid var(--ink); border-radius: .5rem; }
+.skip { position: absolute; top: -20rem; inset-inline-start: 1rem; }
+.skip:focus { top: 1rem; background: var(--card); padding: .5rem 1rem; z-index: 70; border: 2px solid var(--ink); border-radius: .5rem; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-main { max-width: 74rem; margin: 0 auto; padding: 1.5rem max(1rem, 2vw) 4rem; }
+main { max-width: 74rem; margin: 0 auto; padding: 1.5rem max(1rem, 2vw) 4rem; overflow-x: clip; }
+.table-wrap { overflow-x: auto; }
 
 /* Header: dark strip, logo as a round sticker, grade menus */
 .top { position: relative; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; padding: .6rem max(1rem, 2vw); background: var(--ink); color: #fff; }
@@ -304,7 +306,8 @@ textarea.prompt { font-size: .95rem; background: var(--paper); }
   .top { gap: .4rem .6rem; }
   .quick { order: 3; width: 100%; }
   .quick > a, .quick details { flex: 1; } .quick summary, .quick > a { justify-content: center; width: 100%; }
-  .quick ul { inset-inline: 0; }
+  .quick details { position: static; }
+  .quick ul { inset-inline: max(1rem, 2vw); width: auto; max-width: none; top: auto; margin-top: .4rem; }
   .top-link span { display: none; }
   .brand img { width: 2.9rem; height: 2.9rem; }
   .game { height: 80vh; }
@@ -318,3 +321,6 @@ textarea.prompt { font-size: .95rem; background: var(--paper); }
 @media print { .top, .crumbs, .btn, .search { display: none; } body { background: #fff; } }
 .message-card { max-width: 36rem; margin: 2rem auto; }
 .style-details { margin-top: .6rem; } .style-details summary { display: inline-flex; align-items: center; gap: .4rem; font-weight: 700; padding: .3rem 0; }
+.admin-sub { font-size: 1.3rem; margin: 1.25rem 0 .5rem; }
+/* Browsers do not style an iframe while focus is inside it; topic.js adds .frame-focus to its box instead. */
+.game-frame.frame-focus, .deck-card.frame-focus { outline: 3px solid var(--pen); outline-offset: 3px; }
