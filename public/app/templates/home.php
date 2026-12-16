@@ -20,6 +20,13 @@
   <?php endif ?>
 </section>
 
+<?php if (!empty($weekly)): ?>
+<section class="weekly" aria-labelledby="weekly-title">
+  <h2 class="tape-label" id="weekly-title">נושא השבוע</h2>
+  <ul class="topics weekly-topic"><?php $topic = $weekly; require __DIR__ . '/_topic_sticker.php' ?></ul>
+</section>
+<?php endif ?>
+
 <div class="grades">
 <?php foreach ($grades as $grade): ?>
   <section class="grade" aria-labelledby="grade-<?= (int) $grade['id'] ?>">

@@ -338,3 +338,8 @@ textarea.prompt { font-size: .95rem; background: var(--paper); }
 .admin-sub { font-size: 1.3rem; margin: 1.25rem 0 .5rem; }
 /* Browsers do not style an iframe while focus is inside it; topic.js adds .frame-focus to its box instead. */
 .game-frame.frame-focus, .deck-card.frame-focus { outline: 3px solid var(--pen); outline-offset: 3px; }
+
+/* Topic of the week: one sticker under its own label, above the grades. */
+.weekly { margin-block: 0 .5rem; }
+.weekly-topic { max-width: 26rem; }
+.weekly-topic .sticker { transform: rotate(-1deg); }

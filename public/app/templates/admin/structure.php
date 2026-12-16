@@ -52,6 +52,7 @@
           <?php if ($tIndex > 0): ?><?php $action = 'up'; $label = '▲'; $aria = 'הזזה למעלה: ' . $topic['name']; $class = 'secondary'; require __DIR__ . '/_action.php' ?><?php endif ?>
           <?php if ($tIndex < $topicCount - 1): ?><?php $action = 'down'; $label = '▼'; $aria = 'הזזה למטה: ' . $topic['name']; $class = 'secondary'; require __DIR__ . '/_action.php' ?><?php endif ?>
           <?php unset($aria) ?>
+          <?php $action = 'weekly'; $label = (int) $weeklyId === $id ? 'ביטול נושא השבוע' : 'נושא השבוע'; $class = 'secondary'; require __DIR__ . '/_action.php' ?>
           <?php $action = $topic['hidden'] ? 'show' : 'hide'; $label = $topic['hidden'] ? 'הצגה' : 'הסתרה'; $class = 'secondary'; require __DIR__ . '/_action.php' ?>
           <details class="confirm">
             <summary>הסרה</summary>

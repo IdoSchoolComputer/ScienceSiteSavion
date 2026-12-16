@@ -17,6 +17,11 @@ Last reconciled: 2026-12-03.
 - **Credits and licence (2026-12-03, owner's request):** footer on every page "נבנה על ידי עידו פלנר ואלון
   גנשפט · © כל הזכויות שמורות"; `LICENSE` changed from Apache 2.0 to all rights reserved (fonts, logo and teacher
   content excluded; versions up to `07038ea` stay under Apache 2.0). Not deployed yet.
+- **Topic of the week (2026-12-16, owner's request, not committed, not deployed):** a teacher marks one topic with
+  "נושא השבוע" in "כיתות ונושאים" (setting `weekly_topic`, no migration). The home page shows it as a sticker above
+  the grades, only while the topic and its grade are visible. Pressing the button again clears it. PHP checks added to
+  `tests/run.php` (signed out, missing CSRF, hidden, removed, restored, cleared); **written but not run**: no database
+  in the agent's container. Not looked at in a browser at 390 px or on desktop.
 - **Brief changes in force:** no quiz engine; games are uploaded HTML files; Gemini import is for summaries only
   (`docs/brief.md`, last section).
 

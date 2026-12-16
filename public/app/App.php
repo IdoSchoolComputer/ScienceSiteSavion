@@ -64,7 +64,7 @@ final class App
             return $this->notFound();
         }
         if ($request->path === '/') {
-            return $this->page('home', ['title' => 'מדעים סביון', 'grades' => $this->content->tree(), 'recent' => $this->content->recent(), 'featured' => $this->content->featuredGame(), 'isHome' => true]);
+            return $this->page('home', ['title' => 'מדעים סביון', 'grades' => $this->content->tree(), 'recent' => $this->content->recent(), 'featured' => $this->content->featuredGame(), 'weekly' => $this->weeklyTopic(), 'isHome' => true]);
         }
         if ($request->path === '/search') {
             $query = is_string($request->query['q'] ?? null) ? mb_substr(trim($request->query['q']), 0, 100) : '';
@@ -235,6 +235,8 @@ final class App
                 return $this->gradeForm($request);
             case '/admin/topic/edit':
                 return $this->topicEdit($request);
+            case '/admin/topic/weekly':
+                return $this->setWeeklyTopic((int) $request->input('id'));
             case '/admin/samples/add':
                 $topicId = (int) $this->session->get('last_topic');
                 if (!$this->content->topicExists($topicId)) {
@@ -822,9 +824,40 @@ final class App
         return $this->adminPage('admin/structure', [
             'title' => 'כיתות ונושאים',
             'tree' => $this->content->adminTree(),
+            'weeklyId' => (int) $this->settings->get('weekly_topic'),
             'errors' => $errors,
             'flash' => $this->flash(),
         ]);
+    }
+
+    /** The topic chosen as "נושא השבוע", only while students can see it (hidden or removed ones vanish). @return array<string,mixed>|null */
+    private function weeklyTopic(): ?array
+    {
+        $id = (int) $this->settings->get('weekly_topic');
+        if ($id <= 0) {
+            return null;
+        }
+        foreach ($this->content->tree() as $grade) {
+            foreach ($grade['topics'] as $topic) {
+                if ((int) $topic['id'] === $id) {
+                    return $topic + ['grade_name' => $grade['name']];
+                }
+            }
+        }
+        return null;
+    }
+
+    /** Marks one topic as the topic of the week (id 0, or the current one again, clears it). */
+    private function setWeeklyTopic(int $id): Response
+    {
+        $current = (int) $this->settings->get('weekly_topic');
+        if ($id > 0 && !$this->content->topicExists($id)) {
+            return $this->notFound();
+        }
+        $clear = $id <= 0 || $id === $current;
+        $this->settings->set('weekly_topic', $clear ? '0' : (string) $id);
+        $this->session->set('flash', [$clear ? 'נושא השבוע בוטל.' : 'הנושא נבחר כנושא השבוע. הוא מופיע בראש דף הבית.']);
+        return Response::redirect('/admin/structure');
     }
 
     /** Adds a grade (no id) or renames one. */
